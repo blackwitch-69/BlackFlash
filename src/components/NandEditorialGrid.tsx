@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Cpu, Layers, Search, X } from 'lucide-react';
 import {
-  formatCompactNandSpec,
   formatFlashIdSpaced,
+  formatNandDescriptor,
   getNandSearchSuggestions,
   NandFilterState,
   NandRecord,
@@ -26,7 +26,13 @@ interface NandEditorialGridProps {
   onOpenControllerFinder: () => void;
 }
 
-const QUICK_SAMPLE_PNS = ['PF29F32B2ALCMG2', '89D3AC32C600', 'TH58TEG7DCJBA4C', 'H27Q1T8PFB'];
+const QUICK_SAMPLE_PNS = [
+  'PF29F32B2ALCMG2',
+  '89D3AC32C600',
+  'TH58TEG7DCJBA4C',
+  'H27Q1T8PFB',
+  'SK Hynix 16nm TLC 128Gb/CE 128Gb/Die',
+];
 
 export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
   records,
@@ -198,7 +204,7 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                     setHighlightedIdx(-1);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Part Number, Flash ID (89 D3 AC), atau arsitektur (Micron N58R, 232L)..."
+                  placeholder="Part Number, Flash ID (89 D3 AC), atau spek (SK Hynix 16nm TLC, Micron 232L)..."
                   className="w-full pl-10 pr-9 py-2.5 text-sm bg-[#0B0E14] border border-white/15 rounded-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                 />
 
@@ -226,7 +232,7 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                   >
                     {suggestions.map((item, idx) => {
                       const isActive = idx === highlightedIdx;
-                      const compactSpec = formatCompactNandSpec(item.record);
+                      const fullDescriptor = formatNandDescriptor(item.record);
                       return (
                         <button
                           key={item.record.partNumber}
@@ -254,7 +260,7 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                               )}
                             </div>
                             <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                              {item.record.brand} · {item.record.capacityRaw || '-'} · {compactSpec || item.record.cellType} · {item.record.packageType}
+                              {fullDescriptor || item.record.brand} · {item.record.capacityRaw || '-'} · {item.record.packageType}
                             </div>
                           </div>
                           <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
@@ -449,7 +455,7 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                 {bentoRecords.map((rec, idx) => {
                   const isCrimson = idx === 1 || idx === 2 || idx === 5;
                   const isTall = idx === 2;
-                  const compactSpec = formatCompactNandSpec(rec);
+                  const fullDescriptor = formatNandDescriptor(rec);
 
                   return (
                     <button
@@ -494,11 +500,11 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                       {/* Card Bottom Title & ID */}
                       <div className="mt-auto space-y-1.5 pt-4">
                         <div
-                          className={`text-xs truncate ${
-                            isCrimson ? 'text-white/85' : 'text-slate-400'
+                          className={`text-xs truncate font-mono ${
+                            isCrimson ? 'text-white/90' : 'text-slate-300'
                           }`}
                         >
-                          {rec.brand} {compactSpec ? `· ${compactSpec}` : ''}
+                          {fullDescriptor || rec.brand}
                         </div>
                         <h3 className="text-base sm:text-lg font-bold font-mono tracking-tight leading-snug break-all">
                           {rec.partNumber}
@@ -574,8 +580,11 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                       <div className="font-mono text-xs font-semibold text-white truncate">
                         {rec.partNumber}
                       </div>
-                      <div className="text-xs text-slate-400 truncate mt-0.5">
-                        {rec.brand} · {rec.capacityRaw || '-'} · {rec.controllers.length} Ctrl
+                      <div className="text-[11px] text-slate-300 truncate mt-0.5 font-mono">
+                        {formatNandDescriptor(rec) || rec.brand}
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                        {rec.capacityRaw || '-'} · {rec.controllers.length} Ctrl
                       </div>
                     </div>
                   </button>
@@ -658,8 +667,11 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                     <h3 className="font-mono text-sm font-bold text-white truncate">
                       {rec.partNumber}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-                      {rec.capacityRaw || '-'} · {formatCompactNandSpec(rec) || rec.cellType} · {rec.packageType}.
+                    <p className="text-xs text-slate-300 mt-1 line-clamp-2 leading-relaxed font-mono">
+                      {formatNandDescriptor(rec) || `${rec.brand} ${rec.cellType}`}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+                      {rec.capacityRaw || '-'} · {rec.packageType}
                     </p>
                   </div>
 

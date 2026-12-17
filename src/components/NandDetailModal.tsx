@@ -1,14 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, Copy, Layers, X } from 'lucide-react';
 import {
+  classifyControllerSpec,
   computeNandDensityMetrics,
   computeRecordInvariants,
+  ControllerInterfaceCategory,
+  findNandsByController,
   findSimilarNandRecords,
   formatFlashIdSpaced,
   formatFullSpecClipboard,
   formatNandDescriptor,
   generateFlashIdVariants,
   NandRecord,
+  summarizeControllerProperties,
 } from '../utils/nandParser';
 
 interface NandDetailModalProps {
@@ -35,10 +39,18 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showSimilar, setShowSimilar] = useState(false);
   const [showAllControllers, setShowAllControllers] = useState(false);
+  const [controllerInterfaceFilter, setControllerInterfaceFilter] = useState<
+    'Semua' | ControllerInterfaceCategory
+  >('Semua');
+  const [showControllerPropsTable, setShowControllerPropsTable] = useState(false);
+  const [selectedControllerName, setSelectedControllerName] = useState<string | null>(null);
 
   useEffect(() => {
     setShowAllControllers(false);
     setShowSimilar(false);
+    setControllerInterfaceFilter('Semua');
+    setShowControllerPropsTable(false);
+    setSelectedControllerName(null);
   }, [record?.partNumber]);
 
   useEffect(() => {
@@ -62,6 +74,22 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
     return computeRecordInvariants(record);
   }, [record]);
 
+  const controllerProperties = useMemo(
+    () => (record ? summarizeControllerProperties(record.controllers) : null),
+    [record],
+  );
+
+  const selectedControllerDetail = useMemo(() => {
+    if (!selectedControllerName) return null;
+    const spec = classifyControllerSpec(selectedControllerName);
+    const compatibleCount = findNandsByController(allRecords, selectedControllerName).length;
+    return {
+      name: selectedControllerName,
+      spec,
+      compatibleCount,
+    };
+  }, [selectedControllerName, allRecords]);
+
   if (!record) return null;
 
   const primaryFlashId = record.flashIds[0] || '';
@@ -72,12 +100,19 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
     new Set([record.partNumber, ...(record.linkedPartNumbers || [])].filter(Boolean)),
   );
 
+  const filteredControllers =
+    controllerInterfaceFilter === 'Semua'
+      ? record.controllers
+      : record.controllers.filter(
+          (ctrl) => classifyControllerSpec(ctrl).interfaceCategory === controllerInterfaceFilter,
+        );
+
   const visibleControllers = showAllControllers
-    ? record.controllers
-    : record.controllers.slice(0, INITIAL_CONTROLLER_COUNT);
+    ? filteredControllers
+    : filteredControllers.slice(0, INITIAL_CONTROLLER_COUNT);
   const remainingControllersCount = Math.max(
     0,
-    record.controllers.length - INITIAL_CONTROLLER_COUNT,
+    filteredControllers.length - INITIAL_CONTROLLER_COUNT,
   );
 
   const densityMetrics = computeNandDensityMetrics(record);
@@ -244,10 +279,14 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                           {sim.capacityRaw || '-'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-400 truncate mt-1">
-                        {sim.brand} · {sim.cellType}
-                        {sim.flashIds[0] ? ` · ${formatFlashIdSpaced(sim.flashIds[0])}` : ''}
+                      <div className="text-[11px] font-mono text-slate-300 truncate mt-1">
+                        {formatNandDescriptor(sim) || `${sim.brand} · ${sim.cellType}`}
                       </div>
+                      {sim.flashIds[0] && (
+                        <div className="text-[11px] font-mono text-[#22D3EE] truncate mt-0.5">
+                          {formatFlashIdSpaced(sim.flashIds[0])}
+                        </div>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -530,36 +569,282 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
             </section>
           </div>
 
-          {/* CONTROLLERS Section with +N Expand Toggle */}
-          <section className="bg-[#0E1117] border border-white/[0.08] rounded-sm p-5 space-y-3">
+          {/* CONTROLLERS & Controller Properties Section */}
+          <section className="bg-[#0E1117] border border-white/[0.08] rounded-sm p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
               <h3 className="text-xs font-mono uppercase tracking-[0.16em] text-slate-400">
                 CONTROLLERS ({record.controllers.length})
               </h3>
-              <span className="text-[11px] text-slate-400">
-                Klik controller untuk lihat daftar NAND kompatibel
-              </span>
+              <div className="flex items-center gap-3">
+                {record.controllers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowControllerPropsTable((prev) => !prev)}
+                    data-testid="toggle-controller-table"
+                    className="text-[11px] font-mono text-[#22D3EE] hover:text-white transition-colors cursor-pointer"
+                  >
+                    {showControllerPropsTable ? 'Tampilan Kartu' : 'Tabel Properti'}
+                  </button>
+                )}
+                <span className="text-[11px] text-slate-400">
+                  Klik controller untuk lihat properti detail
+                </span>
+              </div>
             </div>
 
             {record.controllers.length === 0 ? (
               <p className="text-xs text-slate-500">Belum ada controller terdaftar untuk chip ini.</p>
             ) : (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2" data-testid="modal-controllers-list">
-                  {visibleControllers.map((ctrl) => (
+              <div className="space-y-4">
+                {controllerProperties && (
+                  <div
+                    className="bg-[#12161F] border border-white/[0.07] rounded-sm p-4 space-y-2.5"
+                    data-testid="modal-controller-properties"
+                  >
+                    <div className="text-[11px] font-mono uppercase tracking-[0.14em] text-slate-400">
+                      Properti Controller Kompatibel
+                    </div>
+                    <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                      <div className="grid grid-cols-[120px_1fr] gap-2">
+                        <dt className="text-slate-400">Interface</dt>
+                        <dd className="font-mono text-white">
+                          {controllerProperties.interfaceCounts
+                            .map((i) => `${i.category} (${i.count})`)
+                            .join(' · ') || '-'}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[120px_1fr] gap-2">
+                        <dt className="text-slate-400">Generasi Bus</dt>
+                        <dd className="font-mono text-[#22D3EE]">
+                          {controllerProperties.generations.join(', ') || 'Standar'}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[120px_1fr] gap-2">
+                        <dt className="text-slate-400">Vendor</dt>
+                        <dd className="text-slate-200">
+                          {controllerProperties.vendors.join(', ') || '-'}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[120px_1fr] gap-2">
+                        <dt className="text-slate-400">Arsitektur Cache</dt>
+                        <dd className="font-mono text-slate-200">
+                          {controllerProperties.cacheTypes.join(', ') || 'Standar'}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[120px_1fr] gap-2 md:col-span-2">
+                        <dt className="text-slate-400">Target Form Factor</dt>
+                        <dd className="font-mono text-slate-300">
+                          {controllerProperties.formFactors.join(' · ') || '-'}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+
+                {controllerProperties && controllerProperties.interfaceCounts.length > 1 && (
+                  <div
+                    className="flex flex-wrap items-center gap-1.5"
+                    data-testid="modal-controller-interface-filter"
+                  >
                     <button
-                      key={ctrl}
                       type="button"
                       onClick={() => {
-                        onSelectController(ctrl);
-                        onClose();
+                        setControllerInterfaceFilter('Semua');
+                        setShowAllControllers(false);
                       }}
-                      className="px-2.5 py-1.5 text-xs font-mono bg-[#141822] hover:bg-[#EC265F] text-slate-200 hover:text-white border border-white/10 hover:border-[#EC265F] rounded-sm transition-colors cursor-pointer"
+                      className={`px-2.5 py-1 text-[11px] font-mono rounded-xs transition-colors cursor-pointer ${
+                        controllerInterfaceFilter === 'Semua'
+                          ? 'bg-[#22D3EE] text-[#0E1117] font-semibold'
+                          : 'bg-[#141822] text-slate-300 border border-white/10 hover:text-white'
+                      }`}
                     >
-                      {ctrl}
+                      Semua ({record.controllers.length})
                     </button>
-                  ))}
-                </div>
+                    {controllerProperties.interfaceCounts.map((item) => {
+                      const active = controllerInterfaceFilter === item.category;
+                      return (
+                        <button
+                          key={item.category}
+                          type="button"
+                          onClick={() => {
+                            setControllerInterfaceFilter(item.category);
+                            setShowAllControllers(false);
+                          }}
+                          className={`px-2.5 py-1 text-[11px] font-mono rounded-xs transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#22D3EE] text-[#0E1117] font-semibold'
+                              : 'bg-[#141822] text-slate-300 border border-white/10 hover:text-white'
+                          }`}
+                        >
+                          {item.category} ({item.count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {selectedControllerDetail && (
+                  <div
+                    className="bg-[#141925] border border-[#22D3EE]/40 rounded-sm p-4 space-y-3"
+                    data-testid="selected-controller-properties"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#22D3EE]">
+                          Properti Controller
+                        </span>
+                        <span className="font-mono text-sm font-bold text-white truncate">
+                          {selectedControllerDetail.name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedControllerName(null)}
+                        aria-label="Tutup properti controller"
+                        className="p-1 text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-xs">
+                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                        <dt className="text-slate-400">Seri Controller</dt>
+                        <dd className="font-mono font-semibold text-white">
+                          {selectedControllerDetail.name}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                        <dt className="text-slate-400">Vendor</dt>
+                        <dd className="text-slate-200">{selectedControllerDetail.spec.vendor}</dd>
+                      </div>
+                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                        <dt className="text-slate-400">Interface</dt>
+                        <dd className="font-mono text-[#22D3EE]">
+                          {selectedControllerDetail.spec.interfaceDetail}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                        <dt className="text-slate-400">Generasi Bus</dt>
+                        <dd className="font-mono text-white">
+                          {selectedControllerDetail.spec.generation}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                        <dt className="text-slate-400">Arsitektur Cache</dt>
+                        <dd className="font-mono text-slate-200">
+                          {selectedControllerDetail.spec.cacheType}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                        <dt className="text-slate-400">Target Form Factor</dt>
+                        <dd className="font-mono text-slate-300">
+                          {selectedControllerDetail.spec.formFactor}
+                        </dd>
+                      </div>
+                      <div className="grid grid-cols-[125px_1fr] gap-2 md:col-span-2">
+                        <dt className="text-slate-400">NAND Terindeks</dt>
+                        <dd className="font-mono text-emerald-300">
+                          {selectedControllerDetail.compatibleCount} chip NAND kompatibel
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+
+                {showControllerPropsTable ? (
+                  <div className="overflow-x-auto border border-white/[0.08] rounded-sm" data-testid="modal-controller-properties-table">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-[#141822] text-[11px] font-mono uppercase text-slate-400 border-b border-white/[0.08]">
+                        <tr>
+                          <th className="px-3 py-2">Controller</th>
+                          <th className="px-3 py-2">Vendor</th>
+                          <th className="px-3 py-2">Interface</th>
+                          <th className="px-3 py-2">Generasi</th>
+                          <th className="px-3 py-2">Cache / DRAM</th>
+                          <th className="px-3 py-2">Form Factor</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06]">
+                        {visibleControllers.map((ctrl) => {
+                          const spec = classifyControllerSpec(ctrl);
+                          const isSelected = selectedControllerName === ctrl;
+                          return (
+                            <tr
+                              key={ctrl}
+                              onClick={() =>
+                                setSelectedControllerName((prev) => (prev === ctrl ? null : ctrl))
+                              }
+                              className={`transition-colors cursor-pointer ${
+                                isSelected ? 'bg-[#EC265F]/25' : 'hover:bg-[#EC265F]/15'
+                              }`}
+                            >
+                              <td className="px-3 py-2 font-mono font-semibold text-white whitespace-nowrap">
+                                {ctrl}
+                              </td>
+                              <td className="px-3 py-2 text-slate-300 whitespace-nowrap">
+                                {spec.vendor}
+                              </td>
+                              <td className="px-3 py-2 font-mono text-[#22D3EE] whitespace-nowrap">
+                                {spec.interfaceCategory}
+                              </td>
+                              <td className="px-3 py-2 font-mono text-slate-200 whitespace-nowrap">
+                                {spec.generation}
+                              </td>
+                              <td className="px-3 py-2 font-mono text-slate-300 whitespace-nowrap">
+                                {spec.cacheType}
+                              </td>
+                              <td className="px-3 py-2 text-slate-400 whitespace-nowrap">
+                                {spec.formFactor}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2" data-testid="modal-controllers-list">
+                    {visibleControllers.map((ctrl) => {
+                      const spec = classifyControllerSpec(ctrl);
+                      const isSelected = selectedControllerName === ctrl;
+                      return (
+                        <button
+                          key={ctrl}
+                          type="button"
+                          aria-pressed={isSelected}
+                          title={`${ctrl} · ${spec.vendor} · ${spec.interfaceDetail} · ${spec.generation} · ${spec.cacheType}`}
+                          onClick={() =>
+                            setSelectedControllerName((prev) => (prev === ctrl ? null : ctrl))
+                          }
+                          className={`px-2.5 py-1.5 text-left text-xs font-mono border rounded-sm transition-colors cursor-pointer group ${
+                            isSelected
+                              ? 'bg-[#EC265F] border-[#EC265F] text-white'
+                              : 'bg-[#141822] hover:bg-[#1A2130] text-slate-200 border-white/10 hover:border-[#22D3EE]/50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-white">{ctrl}</span>
+                            <span
+                              className={`text-[10px] ${
+                                isSelected ? 'text-white/90' : 'text-slate-400'
+                              }`}
+                            >
+                              {spec.vendor}
+                            </span>
+                          </div>
+                          <div
+                            className={`text-[10px] mt-0.5 ${
+                              isSelected ? 'text-white/95' : 'text-[#22D3EE]'
+                            }`}
+                          >
+                            {spec.shortLabel} · {spec.cacheType}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {remainingControllersCount > 0 && (
                   <button

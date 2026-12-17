@@ -235,6 +235,8 @@ import {
   computeNandDensityMetrics,
   formatNandDescriptor,
   formatCompactNandSpec,
+  classifyControllerSpec,
+  summarizeControllerProperties,
 } from './nandParser';
 
 test('parseSpareAreaBytes, formatBusWidth, formatDieDensityLabel, and inferNandGeneration populate extended NAND specs', () => {
@@ -374,6 +376,68 @@ test('computeNandDensityMetrics, formatNandDescriptor, and multi-token spec sear
   assert.equal(findNandsByController([micronN58r], 'SM3271AB').length, 1);
   assert.equal(findNandsByController([micronN58r], 'SM 3271AB').length, 1);
 });
+
+test('classifyControllerSpec and buildControllerCompatibilityIndex assign SATA, M.2 NVMe, USB, and generation accurately', () => {
+  const map1602 = classifyControllerSpec('MAP1602');
+  assert.equal(map1602.interfaceCategory, 'M.2 NVMe');
+  assert.ok(map1602.generation.includes('PCIe 4.0'));
+
+  const map1202 = classifyControllerSpec('MAP1202');
+  assert.equal(map1202.interfaceCategory, 'M.2 NVMe');
+  assert.ok(map1202.generation.includes('PCIe 3.0'));
+
+  const sm2258xt = classifyControllerSpec('SM2258XT');
+  assert.equal(sm2258xt.interfaceCategory, 'SATA');
+  assert.ok(sm2258xt.generation.includes('SATA III'));
+
+  const jmf612 = classifyControllerSpec('JMF612');
+  assert.equal(jmf612.interfaceCategory, 'SATA');
+  assert.ok(jmf612.generation.includes('SATA II'));
+
+  const sm2320 = classifyControllerSpec('SM2320');
+  assert.equal(sm2320.interfaceCategory, 'USB Flash');
+  assert.ok(sm2320.generation.includes('Gen 2x2'));
+
+  const sm3271ab = classifyControllerSpec('SM3271AB');
+  assert.equal(sm3271ab.interfaceCategory, 'USB Flash');
+  assert.ok(sm3271ab.generation.includes('USB 3.0'));
+
+  const cbm2199 = classifyControllerSpec('CBM2199E');
+  assert.equal(cbm2199.interfaceCategory, 'USB Flash');
+  assert.ok(cbm2199.generation.includes('USB 2.0'));
+
+  const inic6081 = classifyControllerSpec('INIC6081');
+  assert.equal(inic6081.interfaceCategory, 'USB-SATA Bridge');
+
+  const sm2232 = classifyControllerSpec('SM2232');
+  assert.equal(sm2232.interfaceCategory, 'PATA / IDE');
+
+  const rec = parseFlashDataRecord({
+    partNumber: 'TEST_CTRL_SPEC',
+    brand: 'Micron',
+    flashController: 'MAP1602, PS3111, SM3281BB',
+  })!;
+  const index = buildControllerCompatibilityIndex([rec]);
+  const mapEntry = index.find((c) => c.name === 'MAP1602');
+  assert.equal(mapEntry?.interfaceCategory, 'M.2 NVMe');
+  assert.equal(mapEntry?.shortLabel, 'M.2 NVMe · PCIe 4.0');
+
+  assert.equal(map1602.cacheType, 'DRAM-less (HMB)');
+  assert.equal(map1602.formFactor, 'M.2 2280 / 2242 NVMe');
+  assert.equal(classifyControllerSpec('SM2258').cacheType, 'External DRAM');
+  assert.equal(sm2258xt.cacheType, 'DRAM-less');
+
+  const summary = summarizeControllerProperties(['MAP1602', 'PS3111', 'SM3281BB']);
+  assert.equal(summary.total, 3);
+  assert.deepEqual(
+    summary.interfaceCounts.map((i) => i.category),
+    ['M.2 NVMe', 'SATA', 'USB Flash'],
+  );
+  assert.ok(summary.vendors.includes('Maxio'));
+  assert.ok(summary.cacheTypes.includes('DRAM-less (HMB)'));
+  assert.ok(summary.formFactors.includes('M.2 2280 / 2242 NVMe'));
+});
+
 
 
 

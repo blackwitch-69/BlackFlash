@@ -2,12 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Cpu, Search } from 'lucide-react';
 import {
   buildControllerCompatibilityIndex,
+  classifyControllerSpec,
+  classifyControllerVendor,
   ControllerCompatibilitySummary,
+  ControllerInterfaceCategory,
   ControllerVendorFamily,
   extractPackageCategories,
   findNandsByController,
-  formatCompactNandSpec,
   formatFlashIdSpaced,
+  formatNandDescriptor,
   getControllerSearchSuggestions,
   NandRecord,
   sortCellTypes,
@@ -30,6 +33,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
   const [selectedController, setSelectedController] = useState(initialController || 'SM2258XT');
   const [searchFilter, setSearchFilter] = useState('');
   const [vendorTab, setVendorTab] = useState<'Semua' | ControllerVendorFamily>('Semua');
+  const [interfaceTab, setInterfaceTab] = useState<'Semua' | ControllerInterfaceCategory>('Semua');
   const [brandFilter, setBrandFilter] = useState('all');
   const [cellFilter, setCellFilter] = useState('all');
   const [packageFilter, setPackageFilter] = useState('all');
@@ -73,6 +77,19 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
     return ['Semua', ...orderedVendors] as ('Semua' | ControllerVendorFamily)[];
   }, [controllerIndex]);
 
+  const interfaceTabs = useMemo(() => {
+    const preferredOrder: ControllerInterfaceCategory[] = [
+      'M.2 NVMe',
+      'SATA',
+      'USB Flash',
+      'USB-SATA Bridge',
+      'PATA / IDE',
+    ];
+    const present = new Set(controllerIndex.map((c) => c.interfaceCategory));
+    const ordered = preferredOrder.filter((cat) => present.has(cat));
+    return ['Semua', ...ordered] as ('Semua' | ControllerInterfaceCategory)[];
+  }, [controllerIndex]);
+
   const controllerSuggestions = useMemo(
     () => getControllerSearchSuggestions(controllerIndex, searchFilter, 7),
     [controllerIndex, searchFilter],
@@ -82,14 +99,30 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
     const q = searchFilter.trim().toUpperCase();
     return controllerIndex.filter((ctrl) => {
       if (vendorTab !== 'Semua' && ctrl.vendor !== vendorTab) return false;
-      if (q && !ctrl.name.toUpperCase().includes(q) && !ctrl.vendor.toUpperCase().includes(q)) {
+      if (interfaceTab !== 'Semua' && ctrl.interfaceCategory !== interfaceTab) return false;
+      if (
+        q &&
+        !ctrl.name.toUpperCase().includes(q) &&
+        !ctrl.vendor.toUpperCase().includes(q) &&
+        !ctrl.interfaceCategory.toUpperCase().includes(q) &&
+        !ctrl.interfaceDetail.toUpperCase().includes(q) &&
+        !ctrl.generation.toUpperCase().includes(q)
+      ) {
         return false;
       }
       return true;
     });
-  }, [controllerIndex, vendorTab, searchFilter]);
+  }, [controllerIndex, vendorTab, interfaceTab, searchFilter]);
 
   const activeControllerName = selectedController.trim();
+  const activeControllerSummary = useMemo(
+    () => controllerIndex.find((c) => c.name.toUpperCase() === activeControllerName.toUpperCase()) || null,
+    [controllerIndex, activeControllerName],
+  );
+  const activeControllerSpec = useMemo(
+    () => (activeControllerName ? classifyControllerSpec(activeControllerName) : null),
+    [activeControllerName],
+  );
   const matchedNandsRaw = useMemo(() => {
     if (!activeControllerName) return [];
     return findNandsByController(records, activeControllerName);
@@ -137,6 +170,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
     if (clearSearch) {
       setSearchFilter('');
       setVendorTab('Semua');
+      setInterfaceTab('Semua');
     }
     setBrandFilter('all');
     setCellFilter('all');
@@ -148,6 +182,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
     setSearchFilter(ctrl.name);
     setSelectedController(ctrl.name);
     setVendorTab('Semua');
+    setInterfaceTab('Semua');
     setSuggestionsOpen(false);
     setHighlightedIdx(-1);
     setBrandFilter('all');
@@ -177,6 +212,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
       }
       setSelectedController(trimmed);
       setVendorTab('Semua');
+      setInterfaceTab('Semua');
     }
     setSuggestionsOpen(false);
     setHighlightedIdx(-1);
@@ -267,13 +303,25 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                       setVendorTab('Semua');
                     }
                   }
+                  if (interfaceTab !== 'Semua') {
+                    const hasInCurrentInterface = controllerIndex.some(
+                      (c) =>
+                        c.interfaceCategory === interfaceTab &&
+                        (c.name.toUpperCase().includes(qUpper) ||
+                          c.interfaceCategory.toUpperCase().includes(qUpper) ||
+                          c.generation.toUpperCase().includes(qUpper)),
+                    );
+                    if (!hasInCurrentInterface) {
+                      setInterfaceTab('Semua');
+                    }
+                  }
                 }
                 setBrandFilter('all');
                 setCellFilter('all');
                 setPackageFilter('all');
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Ketik seri controller (mis. SM2258XT, SM3271AB, CBM2099, IS917, PS3111)..."
+              placeholder="Ketik seri controller (mis. SM2258XT, SM3271AB, MAP1602, PS3111) atau interface (NVMe, SATA)..."
               className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#0B0E14] border border-white/15 rounded-sm text-white placeholder:text-slate-500 focus:border-[#EC265F] focus:outline-none"
             />
 
@@ -303,7 +351,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                           {ctrl.name}
                         </div>
                         <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                          {ctrl.vendor}
+                          {ctrl.vendor} · {ctrl.shortLabel}
                         </div>
                       </div>
                       <span className="font-mono tabular-nums text-xs text-[#22D3EE] shrink-0">
@@ -339,44 +387,69 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
           </div>
         </form>
 
-        {/* Quick Controller Buttons + Vendor Tabs */}
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {vendorTabs.map((vendor) => {
-              const active = vendorTab === vendor;
+        {/* Quick Controller Buttons, Interface Tabs & Vendor Tabs */}
+        <div className="space-y-3 pt-1">
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="controller-interface-tabs">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 mr-1.5">
+              Interface:
+            </span>
+            {interfaceTabs.map((iface) => {
+              const active = interfaceTab === iface;
               return (
                 <button
-                  key={vendor}
+                  key={iface}
                   type="button"
-                  onClick={() => setVendorTab(vendor)}
+                  onClick={() => setInterfaceTab(iface)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#EC265F] text-white'
-                      : 'bg-[#0E1117] text-slate-400 hover:text-white border border-white/[0.07]'
+                      ? 'bg-[#22D3EE] text-[#0E1117] font-semibold'
+                      : 'bg-[#0E1117] text-slate-300 hover:text-white border border-white/[0.08]'
                   }`}
                 >
-                  {vendor}
+                  {iface === 'Semua' ? 'Semua Interface' : iface}
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="text-slate-500">Populer:</span>
-            {POPULAR_CONTROLLERS.map((ctrl) => (
-              <button
-                key={ctrl}
-                type="button"
-                onClick={() => handleSelectController(ctrl, true)}
-                className={`font-mono transition-colors cursor-pointer ${
-                  activeControllerName.toUpperCase() === ctrl
-                    ? 'text-[#22D3EE] underline underline-offset-4'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                {ctrl}
-              </button>
-            ))}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {vendorTabs.map((vendor) => {
+                const active = vendorTab === vendor;
+                return (
+                  <button
+                    key={vendor}
+                    type="button"
+                    onClick={() => setVendorTab(vendor)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'bg-[#EC265F] text-white'
+                        : 'bg-[#0E1117] text-slate-400 hover:text-white border border-white/[0.07]'
+                    }`}
+                  >
+                    {vendor}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span className="text-slate-500">Populer:</span>
+              {POPULAR_CONTROLLERS.map((ctrl) => (
+                <button
+                  key={ctrl}
+                  type="button"
+                  onClick={() => handleSelectController(ctrl, true)}
+                  className={`font-mono transition-colors cursor-pointer ${
+                    activeControllerName.toUpperCase() === ctrl
+                      ? 'text-[#22D3EE] underline underline-offset-4'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {ctrl}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </section>
@@ -400,14 +473,17 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
           <div className="max-h-[540px] overflow-y-auto divide-y divide-white/[0.06]" data-testid="controller-list">
             {filteredControllers.length === 0 ? (
               <div className="p-6 text-center space-y-2.5 text-xs text-slate-400">
-                <p>Seri controller tidak ditemukan pada kategori ini.</p>
-                {vendorTab !== 'Semua' && (
+                <p>Seri controller tidak ditemukan pada filter ini.</p>
+                {(vendorTab !== 'Semua' || interfaceTab !== 'Semua') && (
                   <button
                     type="button"
-                    onClick={() => setVendorTab('Semua')}
+                    onClick={() => {
+                      setVendorTab('Semua');
+                      setInterfaceTab('Semua');
+                    }}
                     className="px-3 py-1.5 text-xs font-medium bg-[#1A202E] hover:bg-[#EC265F] text-white border border-white/10 rounded-sm transition-colors cursor-pointer"
                   >
-                    Cari di Semua Merek
+                    Tampilkan Semua Merek &amp; Interface
                   </button>
                 )}
               </div>
@@ -428,11 +504,11 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                     <div className="min-w-0">
                       <div className="font-mono text-sm font-semibold truncate">{ctrl.name}</div>
                       <div
-                        className={`text-xs truncate mt-0.5 ${
-                          isSelected ? 'text-white/80' : 'text-slate-400'
+                        className={`text-[11px] truncate mt-0.5 ${
+                          isSelected ? 'text-white/90' : 'text-slate-400'
                         }`}
                       >
-                        {ctrl.vendor}
+                        {ctrl.vendor} · {ctrl.shortLabel}
                       </div>
                     </div>
 
@@ -463,6 +539,15 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                     ? `NAND Kompatibel untuk "${activeControllerName}"`
                     : 'Pilih Controller di Sebelah Kiri'}
                 </h2>
+                {activeControllerName && activeControllerSpec && (
+                  <div
+                    className="text-xs font-mono text-[#22D3EE] mt-0.5 truncate"
+                    data-testid="active-controller-interface"
+                  >
+                    {activeControllerSummary?.vendor || classifyControllerVendor(activeControllerName)} ·{' '}
+                    {activeControllerSpec.interfaceDetail} · {activeControllerSpec.generation}
+                  </div>
+                )}
                 <p className="text-xs text-slate-400 mt-0.5">
                   {activeControllerName
                     ? `Ditemukan ${matchedNands.length} chip memori NAND yang dapat dipasangkan`
@@ -536,7 +621,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-testid="matched-nands-grid">
                 {matchedNands.slice(0, visibleCount).map((nand) => {
-                  const compactSpec = formatCompactNandSpec(nand);
+                  const fullDescriptor = formatNandDescriptor(nand);
                   return (
                     <button
                       key={nand.partNumber}
@@ -546,8 +631,8 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="text-xs text-slate-400">
-                            {nand.brand} · {compactSpec || nand.cellType}
+                          <span className="text-xs font-mono text-slate-300 block truncate">
+                            {fullDescriptor || nand.brand}
                           </span>
                           <h3 className="font-mono text-base font-bold text-white mt-0.5 group-hover:text-[#22D3EE] transition-colors">
                             {nand.partNumber}

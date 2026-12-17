@@ -492,15 +492,19 @@ export function computeNandDensityMetrics(record: NandRecord): NandDensityMetric
   const totalGbit =
     record.capacityGb !== null && record.capacityGb > 0 ? record.capacityGb * 8 : null;
 
-  const perCeGbit =
-    totalGbit !== null && record.ceCount > 0 ? totalGbit / record.ceCount : null;
-
   const parsedDieGbit = parseDieDensityToGbit(record.dieDensity);
   const perDieGbit =
     parsedDieGbit !== null
       ? parsedDieGbit
       : totalGbit !== null && record.dieCount > 0
         ? totalGbit / record.dieCount
+        : null;
+
+  const perCeGbit =
+    totalGbit !== null && record.ceCount > 0
+      ? totalGbit / record.ceCount
+      : parsedDieGbit !== null && record.dieCount > 0 && record.ceCount > 0
+        ? (parsedDieGbit * record.dieCount) / record.ceCount
         : null;
 
   const proc = record.processNode.trim();
@@ -935,6 +939,340 @@ export function classifyControllerVendor(controller: string): ControllerVendorFa
   return 'Lainnya';
 }
 
+export type ControllerInterfaceCategory =
+  | 'M.2 NVMe'
+  | 'SATA'
+  | 'USB Flash'
+  | 'USB-SATA Bridge'
+  | 'PATA / IDE'
+  | 'Lainnya';
+
+export interface ControllerSpecInfo {
+  vendor: ControllerVendorFamily;
+  interfaceCategory: ControllerInterfaceCategory;
+  interfaceDetail: string;
+  generation: string;
+  shortLabel: string;
+  cacheType: string;
+  formFactor: string;
+}
+
+function resolveControllerCacheType(upper: string, interfaceCategory: ControllerInterfaceCategory): string {
+  if (
+    upper.startsWith('MAP1602') ||
+    upper.startsWith('MAP1202') ||
+    upper.startsWith('YS9205') ||
+    upper.startsWith('SM2261') ||
+    upper.startsWith('SM2263XT') ||
+    upper.startsWith('SM2267') ||
+    upper.startsWith('SM2268') ||
+    upper.startsWith('SM2269') ||
+    upper.startsWith('PS5013') ||
+    upper.startsWith('PS5021') ||
+    upper.startsWith('RTS5765') ||
+    upper.startsWith('RTS5766')
+  ) {
+    return 'DRAM-less (HMB)';
+  }
+
+  if (
+    upper.startsWith('MAP1002') ||
+    upper.startsWith('SM2262') ||
+    upper.startsWith('SM2263EN') ||
+    upper.startsWith('RTS5762') ||
+    upper.startsWith('SM2246EN') ||
+    upper.startsWith('SM2250') ||
+    upper.startsWith('SM2256') ||
+    upper.startsWith('SM2258') && !upper.includes('XT') ||
+    upper.startsWith('SM2259') && !upper.includes('XT') ||
+    upper.startsWith('JMF612') ||
+    upper.startsWith('JMF616') ||
+    upper.startsWith('JMF667') ||
+    upper.startsWith('JMF670')
+  ) {
+    return 'External DRAM';
+  }
+
+  if (upper.startsWith('SF2')) {
+    return 'Controller-less / SRAM (DuraWrite)';
+  }
+
+  if (upper.startsWith('SM232')) {
+    return 'DRAM-less (Native USB)';
+  }
+
+  if (upper.startsWith('INIC')) {
+    return 'DRAM-less (Bridge)';
+  }
+
+  if (interfaceCategory === 'SATA') {
+    return 'DRAM-less';
+  }
+
+  if (interfaceCategory === 'USB Flash' || interfaceCategory === 'PATA / IDE') {
+    return 'On-Chip SRAM';
+  }
+
+  return 'Standar';
+}
+
+export function classifyControllerSpec(controller: string): ControllerSpecInfo {
+  const cleanName = normalizeControllerName(controller);
+  const upper = cleanName.toUpperCase();
+  const vendor = classifyControllerVendor(cleanName);
+
+  // M.2 NVMe PCIe Gen4 x4
+  if (
+    upper.startsWith('MAP1602') ||
+    upper.startsWith('SM2267') ||
+    upper.startsWith('SM2268') ||
+    upper.startsWith('SM2269') ||
+    upper.startsWith('PS5021') ||
+    upper.startsWith('RTS5765')
+  ) {
+    return {
+      vendor,
+      interfaceCategory: 'M.2 NVMe',
+      interfaceDetail: 'M.2 NVMe / PCIe',
+      generation: 'PCIe 4.0 x4 (NVMe 1.4/2.0)',
+      shortLabel: 'M.2 NVMe · PCIe 4.0',
+      cacheType: resolveControllerCacheType(upper, 'M.2 NVMe'),
+      formFactor: 'M.2 2280 / 2242 NVMe',
+    };
+  }
+
+  // M.2 NVMe PCIe Gen3 x4
+  if (
+    upper.startsWith('MAP1002') ||
+    upper.startsWith('MAP1202') ||
+    upper.startsWith('YS9205') ||
+    upper.startsWith('SM2261') ||
+    upper.startsWith('SM2262') ||
+    upper.startsWith('SM2263') ||
+    upper.startsWith('PS5013') ||
+    upper.startsWith('RTS5762') ||
+    upper.startsWith('RTS5766')
+  ) {
+    return {
+      vendor,
+      interfaceCategory: 'M.2 NVMe',
+      interfaceDetail: 'M.2 NVMe / PCIe',
+      generation: 'PCIe 3.0 x4 (NVMe 1.3)',
+      shortLabel: 'M.2 NVMe · PCIe 3.0',
+      cacheType: resolveControllerCacheType(upper, 'M.2 NVMe'),
+      formFactor: 'M.2 2280 / 2242 NVMe',
+    };
+  }
+
+  // USB-to-SATA Bridge
+  if (upper.startsWith('INIC')) {
+    return {
+      vendor,
+      interfaceCategory: 'USB-SATA Bridge',
+      interfaceDetail: 'USB-to-SATA Bridge',
+      generation: 'USB 3.0 / SATA III (6 Gbps)',
+      shortLabel: 'USB-SATA III',
+      cacheType: resolveControllerCacheType(upper, 'USB-SATA Bridge'),
+      formFactor: 'USB 3.0 Portable / UFD',
+    };
+  }
+
+  // PATA / IDE legacy
+  if (upper.startsWith('SM2231') || upper.startsWith('SM2232')) {
+    return {
+      vendor,
+      interfaceCategory: 'PATA / IDE',
+      interfaceDetail: 'PATA / IDE',
+      generation: 'PATA / UDMA',
+      shortLabel: 'PATA / IDE',
+      cacheType: resolveControllerCacheType(upper, 'PATA / IDE'),
+      formFactor: 'DOM / CF / PATA SSD',
+    };
+  }
+
+  // SATA II (3 Gbps)
+  if (
+    upper.startsWith('SM2240') ||
+    upper.startsWith('SM2242') ||
+    upper.startsWith('SM2244') ||
+    upper.startsWith('JMF608') ||
+    upper.startsWith('JMF612') ||
+    upper.startsWith('JMF616') ||
+    upper.startsWith('SF2141') ||
+    upper.startsWith('SF2181')
+  ) {
+    return {
+      vendor,
+      interfaceCategory: 'SATA',
+      interfaceDetail: 'SATA (2.5" / M.2 SATA)',
+      generation: 'SATA II (3 Gbps)',
+      shortLabel: 'SATA II 3Gbps',
+      cacheType: resolveControllerCacheType(upper, 'SATA'),
+      formFactor: '2.5" / mSATA SATA II',
+    };
+  }
+
+  // SATA III (6 Gbps)
+  if (
+    upper.startsWith('SM2246') ||
+    upper.startsWith('SM2250') ||
+    upper.startsWith('SM2256') ||
+    upper.startsWith('SM2258') ||
+    upper.startsWith('SM2259') ||
+    upper.startsWith('PS3111') ||
+    upper.startsWith('MAS0902') ||
+    upper.startsWith('MAS1102') ||
+    upper.startsWith('MK8115') ||
+    upper.startsWith('YS9082') ||
+    upper.startsWith('YS9083') ||
+    upper.startsWith('YS9085') ||
+    upper.startsWith('RTS573') ||
+    upper.startsWith('JMF606') ||
+    upper.startsWith('JMF667') ||
+    upper.startsWith('JMF670') ||
+    upper.startsWith('SF2241') ||
+    upper.startsWith('SF228') ||
+    upper.startsWith('SF238') ||
+    upper.startsWith('SF248') ||
+    upper.startsWith('SF258') ||
+    upper.startsWith('SF268')
+  ) {
+    return {
+      vendor,
+      interfaceCategory: 'SATA',
+      interfaceDetail: 'SATA (2.5" / M.2 SATA)',
+      generation: 'SATA III (6 Gbps)',
+      shortLabel: 'SATA III 6Gbps',
+      cacheType: resolveControllerCacheType(upper, 'SATA'),
+      formFactor: '2.5" / M.2 SATA SSD',
+    };
+  }
+
+  // Native USB 3.2 Gen 2x2 Portable SSD
+  if (upper.startsWith('SM2320') || upper.startsWith('SM2322')) {
+    return {
+      vendor,
+      interfaceCategory: 'USB Flash',
+      interfaceDetail: 'USB Portable SSD',
+      generation: 'USB 3.2 Gen 2x2 (20 Gbps)',
+      shortLabel: 'USB 3.2 Gen 2x2',
+      cacheType: resolveControllerCacheType(upper, 'USB Flash'),
+      formFactor: 'Portable External SSD',
+    };
+  }
+
+  // USB 3.0 / USB 3.2 Gen 1 (5 Gbps)
+  if (
+    upper.startsWith('SM326') ||
+    upper.startsWith('SM327') ||
+    upper.startsWith('SM328') ||
+    upper.startsWith('ZC3281') ||
+    upper.startsWith('IS902') ||
+    upper.startsWith('IS903') ||
+    upper.startsWith('IS916') ||
+    upper.startsWith('IS917') ||
+    upper.startsWith('IS918') ||
+    upper.startsWith('PS226') ||
+    upper.startsWith('PS227') ||
+    upper.startsWith('PS230') ||
+    upper.startsWith('PS231') ||
+    upper.startsWith('AU89103') ||
+    upper.startsWith('FC3379')
+  ) {
+    return {
+      vendor,
+      interfaceCategory: 'USB Flash',
+      interfaceDetail: 'USB Flash Drive',
+      generation: 'USB 3.0 / 3.2 Gen 1 (5 Gbps)',
+      shortLabel: 'USB 3.0/3.2',
+      cacheType: resolveControllerCacheType(upper, 'USB Flash'),
+      formFactor: 'USB Flash Drive (UFD)',
+    };
+  }
+
+  // USB 2.0 (480 Mbps)
+  if (
+    upper.startsWith('SM321') ||
+    upper.startsWith('SM324') ||
+    upper.startsWith('SM325') ||
+    upper.startsWith('CBM209') ||
+    upper.startsWith('CBM219') ||
+    upper.startsWith('AU6987') ||
+    upper.startsWith('AU6989') ||
+    upper.startsWith('FC1179') ||
+    upper.startsWith('FC2199') ||
+    upper.startsWith('FC2279')
+  ) {
+    return {
+      vendor,
+      interfaceCategory: 'USB Flash',
+      interfaceDetail: 'USB Flash Drive',
+      generation: 'USB 2.0 (480 Mbps)',
+      shortLabel: 'USB 2.0',
+      cacheType: resolveControllerCacheType(upper, 'USB Flash'),
+      formFactor: 'USB Flash Drive (UFD)',
+    };
+  }
+
+  return {
+    vendor,
+    interfaceCategory: 'Lainnya',
+    interfaceDetail: 'Controller Flash',
+    generation: 'Standar',
+    shortLabel: 'Standar',
+    cacheType: 'Standar',
+    formFactor: 'Storage Flash',
+  };
+}
+
+export interface ControllerPropertiesSummary {
+  total: number;
+  interfaceCounts: Array<{ category: ControllerInterfaceCategory; count: number }>;
+  generations: string[];
+  vendors: ControllerVendorFamily[];
+  cacheTypes: string[];
+  formFactors: string[];
+}
+
+export function summarizeControllerProperties(controllers: string[]): ControllerPropertiesSummary {
+  const ifaceCounts = new Map<ControllerInterfaceCategory, number>();
+  const generations = new Set<string>();
+  const vendors = new Set<ControllerVendorFamily>();
+  const cacheTypes = new Set<string>();
+  const formFactors = new Set<string>();
+
+  for (const ctrl of controllers) {
+    const spec = classifyControllerSpec(ctrl);
+    ifaceCounts.set(spec.interfaceCategory, (ifaceCounts.get(spec.interfaceCategory) || 0) + 1);
+    if (spec.generation && spec.generation !== 'Standar') generations.add(spec.generation);
+    if (spec.vendor !== 'Lainnya') vendors.add(spec.vendor);
+    if (spec.cacheType && spec.cacheType !== 'Standar') cacheTypes.add(spec.cacheType);
+    if (spec.formFactor && spec.formFactor !== 'Storage Flash') formFactors.add(spec.formFactor);
+  }
+
+  const preferredOrder: ControllerInterfaceCategory[] = [
+    'M.2 NVMe',
+    'SATA',
+    'USB Flash',
+    'USB-SATA Bridge',
+    'PATA / IDE',
+    'Lainnya',
+  ];
+
+  const interfaceCounts = preferredOrder
+    .filter((cat) => (ifaceCounts.get(cat) || 0) > 0)
+    .map((cat) => ({ category: cat, count: ifaceCounts.get(cat)! }));
+
+  return {
+    total: controllers.length,
+    interfaceCounts,
+    generations: Array.from(generations),
+    vendors: Array.from(vendors),
+    cacheTypes: Array.from(cacheTypes),
+    formFactors: Array.from(formFactors),
+  };
+}
+
 export function normalizeControllerName(raw: string): string {
   return raw.replace(/系列$/, '').trim();
 }
@@ -954,6 +1292,10 @@ export function findNandsByController(records: NandRecord[], controllerQuery: st
 export interface ControllerCompatibilitySummary {
   name: string;
   vendor: ControllerVendorFamily;
+  interfaceCategory: ControllerInterfaceCategory;
+  interfaceDetail: string;
+  generation: string;
+  shortLabel: string;
   compatibleCount: number;
   brands: string[];
   cellTypes: string[];
@@ -1003,10 +1345,15 @@ export function buildControllerCompatibilityIndex(
           new Set(matchedNands.flatMap((n) => extractPackageCategories(n.packageType))),
         ),
       );
+      const spec = classifyControllerSpec(name);
 
       return {
         name,
         vendor: classifyControllerVendor(name),
+        interfaceCategory: spec.interfaceCategory,
+        interfaceDetail: spec.interfaceDetail,
+        generation: spec.generation,
+        shortLabel: spec.shortLabel,
         compatibleCount: matchedNands.length,
         brands,
         cellTypes,
@@ -1147,6 +1494,7 @@ export function getControllerSearchSuggestions(
   for (const ctrl of controllers) {
     const nameUpper = ctrl.name.toUpperCase();
     const vendorUpper = ctrl.vendor.toUpperCase();
+    const ifaceUpper = `${ctrl.interfaceCategory} ${ctrl.interfaceDetail} ${ctrl.generation}`.toUpperCase();
 
     if (nameUpper === q) {
       scored.push({ ctrl, score: 120 });
@@ -1156,6 +1504,8 @@ export function getControllerSearchSuggestions(
       scored.push({ ctrl, score: 80 });
     } else if (vendorUpper.includes(q)) {
       scored.push({ ctrl, score: 50 });
+    } else if (ifaceUpper.includes(q)) {
+      scored.push({ ctrl, score: 40 });
     }
   }
 
@@ -1389,7 +1739,11 @@ export function formatFullSpecClipboard(record: NandRecord): string {
     `Interface: ${record.bitWidth || '-'} · ${record.workingMode} · ${record.voltage || '-'}`,
     `Timing / ECC / Endurance: ${record.asyncTiming || '-'}${record.speedGrade ? ` · ${record.speedGrade}` : ''}${record.eccLevel ? ` · ECC ${record.eccLevel}` : ''}${record.endurance ? ` · ${record.endurance} P/E` : ''}`,
     `Package: ${record.packageType}`,
-    `Controllers (${record.controllers.length}): ${record.controllers.join(', ') || '-'}`,
+    `Controllers (${record.controllers.length}): ${
+      record.controllers
+        .map((c) => `${c} (${classifyControllerSpec(c).shortLabel})`)
+        .join(', ') || '-'
+    }`,
   ];
   return lines.join('\n');
 }
