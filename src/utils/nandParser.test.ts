@@ -424,8 +424,13 @@ test('classifyControllerSpec and buildControllerCompatibilityIndex assign SATA, 
 
   assert.equal(map1602.cacheType, 'DRAM-less (HMB)');
   assert.equal(map1602.formFactor, 'M.2 2280 / 2242 NVMe');
+  assert.equal(map1602.maxNandSize, '4 TB');
+  assert.equal(map1602.maxNandSizeGb, 4096);
   assert.equal(classifyControllerSpec('SM2258').cacheType, 'External DRAM');
+  assert.equal(classifyControllerSpec('SM2258').maxNandSize, '2 TB');
   assert.equal(sm2258xt.cacheType, 'DRAM-less');
+  assert.equal(cbm2199.maxNandSize, '128 GB');
+  assert.equal(sm2320.maxNandSize, '4 TB');
 
   const summary = summarizeControllerProperties(['MAP1602', 'PS3111', 'SM3281BB']);
   assert.equal(summary.total, 3);
@@ -436,6 +441,8 @@ test('classifyControllerSpec and buildControllerCompatibilityIndex assign SATA, 
   assert.ok(summary.vendors.includes('Maxio'));
   assert.ok(summary.cacheTypes.includes('DRAM-less (HMB)'));
   assert.ok(summary.formFactors.includes('M.2 2280 / 2242 NVMe'));
+  assert.equal(summary.maxNandSize, '4 TB');
+  assert.equal(summary.nandSizeRange, '512 GB – 4 TB');
 });
 
 

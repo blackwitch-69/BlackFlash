@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
+import { AppLanguage, COPY, localizeValue } from '../utils/i18n';
 import {
   buildControllerCompatibilityIndex,
   classifyControllerSpec,
@@ -19,6 +20,7 @@ import {
 import { VendorEmblem } from './VendorBadge';
 
 interface ControllerFinderViewProps {
+  lang: AppLanguage;
   records: NandRecord[];
   initialController: string;
   onSelectNand: (record: NandRecord) => void;
@@ -27,6 +29,7 @@ interface ControllerFinderViewProps {
 const POPULAR_CONTROLLERS = ['SM2258XT', 'SM2259XT2', 'MAP1202', 'YS9082HC', 'PS3111', 'CBM2199E', 'IS917'];
 
 export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
+  lang,
   records,
   initialController,
   onSelectNand,
@@ -42,6 +45,8 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const [visibleCount, setVisibleCount] = useState(24);
   const searchBoxRef = useRef<HTMLDivElement>(null);
+
+  const t = COPY[lang].ctrl;
 
   useEffect(() => {
     if (initialController) {
@@ -107,7 +112,8 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
         !ctrl.vendor.toUpperCase().includes(q) &&
         !ctrl.interfaceCategory.toUpperCase().includes(q) &&
         !ctrl.interfaceDetail.toUpperCase().includes(q) &&
-        !ctrl.generation.toUpperCase().includes(q)
+        !ctrl.generation.toUpperCase().includes(q) &&
+        !ctrl.maxNandSize.toUpperCase().includes(q)
       ) {
         return false;
       }
@@ -249,17 +255,17 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Top Controller Search Banner */}
-      <section className="bg-[#141822] border border-white/[0.08] rounded-sm p-6 sm:p-8 space-y-5">
+      <section className="bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/[0.08] rounded-sm p-6 sm:p-8 space-y-5 shadow-xs dark:shadow-none">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="text-xs font-mono uppercase tracking-[0.16em] text-[#22D3EE]">
-              Pencocokan Hardware Controller
+            <div className="text-xs font-mono uppercase tracking-[0.16em] text-cyan-700 dark:text-[#22D3EE]">
+              {t.kicker}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold font-display text-white tracking-tight">
-              Cari Controller & Pasangan Chip NAND
+            <h1 className="text-2xl sm:text-3xl font-bold font-display text-slate-900 dark:text-white tracking-tight">
+              {t.title}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
-              Ketik atau pilih seri controller SSD/Flashdisk untuk melihat daftar chip memori NAND yang dapat dipasangkan.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+              {t.desc}
             </p>
           </div>
         </div>
@@ -267,7 +273,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
         <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-3" ref={searchBoxRef as unknown as React.RefObject<HTMLFormElement>}>
           <div className="relative flex-1">
             <label htmlFor="controller-search-input" className="sr-only">
-              Cari Nama Seri Controller
+              {t.inputLabel}
             </label>
             <Search
               className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -322,16 +328,16 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                 setPackageFilter('all');
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Ketik seri controller (mis. SM2258XT, SM3271AB, MAP1602, PS3111) atau interface (NVMe, SATA)..."
-              className="w-full pl-10 pr-4 py-2.5 text-sm bg-[#0B0E14] border border-white/15 rounded-sm text-white placeholder:text-slate-500 focus:border-[#EC265F] focus:outline-none"
+              placeholder={t.placeholder}
+              className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 dark:bg-[#0B0E14] border border-slate-300 dark:border-white/15 rounded-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-[#EC265F] focus:outline-none"
             />
 
             {showDropdown && (
               <div
                 id="controller-search-suggestions"
                 role="listbox"
-                aria-label="Saran pencarian controller"
-                className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-[#12161F] border border-white/15 rounded-sm shadow-2xl divide-y divide-white/[0.06] max-h-72 overflow-y-auto"
+                aria-label={t.inputLabel}
+                className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/15 rounded-sm shadow-2xl divide-y divide-slate-100 dark:divide-white/[0.06] max-h-72 overflow-y-auto"
               >
                 {controllerSuggestions.map((ctrl, idx) => {
                   const isActive = idx === highlightedIdx;
@@ -344,21 +350,23 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                       onClick={() => handleSelectSuggestion(ctrl)}
                       onMouseEnter={() => setHighlightedIdx(idx)}
                       className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                        isActive ? 'bg-[#EC265F]/25' : 'hover:bg-white/[0.05]'
+                        isActive
+                          ? 'bg-[#EC265F]/15 dark:bg-[#EC265F]/25'
+                          : 'hover:bg-slate-50 dark:hover:bg-white/[0.05]'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <VendorEmblem vendor={ctrl.vendor} size="sm" />
                         <div className="min-w-0">
-                          <div className="font-mono text-xs font-semibold text-white truncate">
+                          <div className="font-mono text-xs font-semibold text-slate-900 dark:text-white truncate">
                             {ctrl.name}
                           </div>
-                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                            {ctrl.vendor} · {ctrl.shortLabel}
+                          <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate mt-0.5">
+                            {localizeValue(ctrl.vendor, lang)} · {localizeValue(ctrl.shortLabel, lang)} · Max {ctrl.maxNandSize}
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono tabular-nums text-xs text-[#22D3EE] shrink-0">
+                      <span className="font-mono tabular-nums text-xs text-cyan-700 dark:text-[#22D3EE] shrink-0">
                         {ctrl.compatibleCount} NAND
                       </span>
                     </button>
@@ -373,7 +381,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
               type="submit"
               className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider bg-[#EC265F] hover:bg-[#d81e53] text-white rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Cari
+              {t.searchBtn}
             </button>
             {searchFilter && (
               <button
@@ -383,9 +391,9 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                   setSuggestionsOpen(false);
                   setHighlightedIdx(-1);
                 }}
-                className="px-4 py-2.5 text-xs font-medium text-slate-300 bg-[#1A202E] hover:bg-white/10 border border-white/10 rounded-sm whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-[#1A202E] hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-300 dark:border-white/10 rounded-sm whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Bersihkan
+                {t.clearBtn}
               </button>
             )}
           </div>
@@ -395,7 +403,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
         <div className="space-y-3 pt-1">
           <div className="flex flex-wrap items-center gap-1.5" data-testid="controller-interface-tabs">
             <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500 mr-1.5">
-              Interface:
+              {t.interfaceLabel}
             </span>
             {interfaceTabs.map((iface) => {
               const active = interfaceTab === iface;
@@ -407,10 +415,10 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                   className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-[#22D3EE] text-[#0E1117] font-semibold'
-                      : 'bg-[#0E1117] text-slate-300 hover:text-white border border-white/[0.08]'
+                      : 'bg-slate-100 dark:bg-[#0E1117] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/[0.08]'
                   }`}
                 >
-                  {iface === 'Semua' ? 'Semua Interface' : iface}
+                  {iface === 'Semua' ? t.allInterfaces : localizeValue(iface, lang)}
                 </button>
               );
             })}
@@ -428,17 +436,17 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                     className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       active
                         ? 'bg-[#EC265F] text-white'
-                        : 'bg-[#0E1117] text-slate-400 hover:text-white border border-white/[0.07]'
+                        : 'bg-slate-100 dark:bg-[#0E1117] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/[0.07]'
                     }`}
                   >
-                    {vendor}
+                    {localizeValue(vendor, lang)}
                   </button>
                 );
               })}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className="text-slate-500">Populer:</span>
+              <span className="text-slate-500">{t.popularLabel}</span>
               {POPULAR_CONTROLLERS.map((ctrl) => (
                 <button
                   key={ctrl}
@@ -446,8 +454,8 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                   onClick={() => handleSelectController(ctrl, true)}
                   className={`font-mono transition-colors cursor-pointer ${
                     activeControllerName.toUpperCase() === ctrl
-                      ? 'text-[#22D3EE] underline underline-offset-4'
-                      : 'text-slate-300 hover:text-white'
+                      ? 'text-cyan-700 dark:text-[#22D3EE] underline underline-offset-4'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {ctrl}
@@ -462,22 +470,22 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 4 Columns: Selectable Controller Directory */}
         <aside
-          aria-label="Daftar Controller"
-          className="lg:col-span-4 bg-[#12161F] border border-white/[0.08] rounded-sm overflow-hidden"
+          aria-label={t.seriesHeading}
+          className="lg:col-span-4 bg-white dark:bg-[#12161F] border border-slate-200 dark:border-white/[0.08] rounded-sm overflow-hidden shadow-xs dark:shadow-none"
         >
-          <div className="px-5 py-4 border-b border-white/[0.07] flex items-center justify-between">
-            <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-slate-300">
-              Seri Controller
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-white/[0.07] flex items-center justify-between">
+            <h2 className="text-xs font-mono uppercase tracking-[0.16em] text-slate-600 dark:text-slate-300">
+              {t.seriesHeading}
             </h2>
             <span className="font-mono tabular-nums text-xs text-slate-500">
-              {filteredControllers.length} seri
+              {t.seriesCount(filteredControllers.length)}
             </span>
           </div>
 
-          <div className="max-h-[540px] overflow-y-auto divide-y divide-white/[0.06]" data-testid="controller-list">
+          <div className="max-h-[540px] overflow-y-auto divide-y divide-slate-100 dark:divide-white/[0.06]" data-testid="controller-list">
             {filteredControllers.length === 0 ? (
-              <div className="p-6 text-center space-y-2.5 text-xs text-slate-400">
-                <p>Seri controller tidak ditemukan pada filter ini.</p>
+              <div className="p-6 text-center space-y-2.5 text-xs text-slate-600 dark:text-slate-400">
+                <p>{t.emptySeries}</p>
                 {(vendorTab !== 'Semua' || interfaceTab !== 'Semua') && (
                   <button
                     type="button"
@@ -485,9 +493,9 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                       setVendorTab('Semua');
                       setInterfaceTab('Semua');
                     }}
-                    className="px-3 py-1.5 text-xs font-medium bg-[#1A202E] hover:bg-[#EC265F] text-white border border-white/10 rounded-sm transition-colors cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-medium bg-slate-100 dark:bg-[#1A202E] hover:bg-[#EC265F] text-slate-900 dark:text-white hover:text-white border border-slate-300 dark:border-white/10 rounded-sm transition-colors cursor-pointer"
                   >
-                    Tampilkan Semua Merek &amp; Interface
+                    {t.showAllVendorIface}
                   </button>
                 )}
               </div>
@@ -502,7 +510,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                     className={`w-full text-left px-5 py-3.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[#EC265F] text-white'
-                        : 'hover:bg-white/[0.03] text-slate-200'
+                        : 'hover:bg-slate-50 dark:hover:bg-white/[0.03] text-slate-800 dark:text-slate-200'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -511,17 +519,17 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                         <div className="font-mono text-sm font-semibold truncate">{ctrl.name}</div>
                         <div
                           className={`text-[11px] truncate mt-0.5 ${
-                            isSelected ? 'text-white/90' : 'text-slate-400'
+                            isSelected ? 'text-white/90' : 'text-slate-500 dark:text-slate-400'
                           }`}
                         >
-                          {ctrl.vendor} · {ctrl.shortLabel}
+                          {localizeValue(ctrl.vendor, lang)} · {localizeValue(ctrl.shortLabel, lang)} · Max {ctrl.maxNandSize}
                         </div>
                       </div>
                     </div>
 
                     <span
                       className={`font-mono tabular-nums text-xs shrink-0 ${
-                        isSelected ? 'text-white font-semibold' : 'text-[#22D3EE]'
+                        isSelected ? 'text-white font-semibold' : 'text-cyan-700 dark:text-[#22D3EE]'
                       }`}
                     >
                       {ctrl.compatibleCount} NAND
@@ -535,7 +543,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
 
         {/* Right 8 Columns: Compatible NAND Chips for Selected Controller */}
         <div className="lg:col-span-8 space-y-5">
-          <div className="bg-[#141822] border border-white/[0.08] rounded-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/[0.08] rounded-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs dark:shadow-none">
             <div className="flex items-center gap-3.5 min-w-0">
               <VendorEmblem
                 vendor={
@@ -546,24 +554,29 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                 size="lg"
               />
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-white truncate">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">
                   {activeControllerName
-                    ? `NAND Kompatibel untuk "${activeControllerName}"`
-                    : 'Pilih Controller di Sebelah Kiri'}
+                    ? t.compatibleHeader(activeControllerName)
+                    : t.selectPrompt}
                 </h2>
                 {activeControllerName && activeControllerSpec && (
                   <div
-                    className="text-xs font-mono text-[#22D3EE] mt-0.5 truncate"
+                    className="text-xs font-mono text-cyan-700 dark:text-[#22D3EE] mt-0.5 truncate"
                     data-testid="active-controller-interface"
                   >
-                    {activeControllerSummary?.vendor || classifyControllerVendor(activeControllerName)} ·{' '}
-                    {activeControllerSpec.interfaceDetail} · {activeControllerSpec.generation}
+                    {localizeValue(
+                      activeControllerSummary?.vendor || classifyControllerVendor(activeControllerName),
+                      lang,
+                    )}{' '}
+                    · {localizeValue(activeControllerSpec.interfaceDetail, lang)} ·{' '}
+                    {localizeValue(activeControllerSpec.generation, lang)} ·{' '}
+                    {t.maxNandLabel}: {activeControllerSpec.maxNandSize}
                   </div>
                 )}
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   {activeControllerName
-                    ? `Ditemukan ${matchedNands.length} chip memori NAND yang dapat dipasangkan`
-                    : 'Klik salah satu seri controller untuk melihat pasangan chip NAND.'}
+                    ? t.foundCompatible(matchedNands.length)
+                    : t.selectHint}
                 </p>
               </div>
             </div>
@@ -571,12 +584,12 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
             {matchedNandsRaw.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <select
-                  aria-label="Filter Merek Pasangan NAND"
+                  aria-label={t.filterMatchBrand}
                   value={brandFilter}
                   onChange={(e) => setBrandFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs bg-[#0B0E14] border border-white/10 rounded-sm text-slate-200 focus:outline-none"
+                  className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-[#0B0E14] border border-slate-300 dark:border-white/10 rounded-sm text-slate-800 dark:text-slate-200 focus:outline-none"
                 >
-                  <option value="all">Semua Merek</option>
+                  <option value="all">{t.allBrands}</option>
                   {availableBrands.map((b) => (
                     <option key={b} value={b}>
                       {b}
@@ -585,29 +598,29 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                 </select>
 
                 <select
-                  aria-label="Filter Sel Pasangan NAND"
+                  aria-label={t.filterMatchCell}
                   value={cellFilter}
                   onChange={(e) => setCellFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs bg-[#0B0E14] border border-white/10 rounded-sm text-slate-200 focus:outline-none"
+                  className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-[#0B0E14] border border-slate-300 dark:border-white/10 rounded-sm text-slate-800 dark:text-slate-200 focus:outline-none"
                 >
-                  <option value="all">Semua Sel</option>
+                  <option value="all">{t.allCells}</option>
                   {availableCells.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {localizeValue(c, lang)}
                     </option>
                   ))}
                 </select>
 
                 <select
-                  aria-label="Filter Kemasan Pasangan NAND"
+                  aria-label={t.filterMatchPkg}
                   value={packageFilter}
                   onChange={(e) => setPackageFilter(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs bg-[#0B0E14] border border-white/10 rounded-sm text-slate-200 focus:outline-none"
+                  className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-[#0B0E14] border border-slate-300 dark:border-white/10 rounded-sm text-slate-800 dark:text-slate-200 focus:outline-none"
                 >
-                  <option value="all">Semua Kemasan</option>
+                  <option value="all">{t.allPkgs}</option>
                   {availablePackages.map((p) => (
                     <option key={p} value={p}>
-                      {p === 'BGA' || p === 'LGA' || p === 'TSOP' ? `${p} (Semua)` : p}
+                      {p === 'BGA' || p === 'LGA' || p === 'TSOP' ? `${p} ${t.allSuffix}` : p}
                     </option>
                   ))}
                 </select>
@@ -616,17 +629,20 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
           </div>
 
           {!activeControllerName ? (
-            <div className="bg-[#141822] border border-white/[0.08] rounded-sm p-10 text-center text-sm text-slate-400">
-              Ketik nama controller atau pilih dari daftar seri controller untuk melihat chip NAND yang kompatibel.
+            <div className="bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/[0.08] rounded-sm p-10 text-center text-sm text-slate-600 dark:text-slate-400">
+              {t.noSelectedBody}
             </div>
           ) : matchedNands.length === 0 ? (
-            <div className="bg-[#141822] border border-white/[0.08] rounded-sm p-10 text-center space-y-3">
-              <p className="text-sm font-medium text-slate-200">
-                Belum ditemukan chip NAND untuk controller &ldquo;{activeControllerName}&rdquo; pada filter aktif.
+            <div className="bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/[0.08] rounded-sm p-10 text-center space-y-3">
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                {t.noMatchedTitle(activeControllerName)}
               </p>
-              <p className="text-xs text-slate-400">
-                Coba gunakan kode seri dasar seperti <span className="font-mono text-[#22D3EE]">SM2258</span>,{' '}
-                <span className="font-mono text-[#22D3EE]">SM3281</span>, atau <span className="font-mono text-[#22D3EE]">CBM2099</span>.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {t.noMatchedHintPrefix}
+                <span className="font-mono text-cyan-700 dark:text-[#22D3EE]">SM2258</span>,{' '}
+                <span className="font-mono text-cyan-700 dark:text-[#22D3EE]">SM3281</span>
+                {t.noMatchedHintOr}
+                <span className="font-mono text-cyan-700 dark:text-[#22D3EE]">CBM2099</span>.
               </p>
             </div>
           ) : (
@@ -639,34 +655,34 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                       key={nand.partNumber}
                       type="button"
                       onClick={() => onSelectNand(nand)}
-                      className="text-left bg-[#141822] border border-white/[0.08] hover:border-[#22D3EE]/60 rounded-sm p-5 flex flex-col justify-between transition-colors cursor-pointer group"
+                      className="text-left bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/[0.08] hover:border-cyan-600 dark:hover:border-[#22D3EE]/60 rounded-sm p-5 flex flex-col justify-between transition-colors cursor-pointer group shadow-xs dark:shadow-none"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <VendorEmblem vendor={nand.brand} size="sm" className="mt-0.5" />
+                        <div className="flex items-center gap-3 min-w-0">
+                          <VendorEmblem vendor={nand.brand} size="sm" />
                           <div className="min-w-0">
-                            <span className="text-xs font-mono text-slate-300 block truncate">
+                            <span className="text-xs font-mono text-slate-600 dark:text-slate-300 block truncate">
                               {fullDescriptor || nand.brand}
                             </span>
-                            <h3 className="font-mono text-base font-bold text-white mt-0.5 group-hover:text-[#22D3EE] transition-colors">
+                            <h3 className="font-mono text-base font-bold text-slate-900 dark:text-white mt-0.5 group-hover:text-cyan-700 dark:group-hover:text-[#22D3EE] transition-colors">
                               {nand.partNumber}
                             </h3>
                           </div>
                         </div>
-                        <span className="font-mono tabular-nums text-sm font-semibold text-white shrink-0">
+                        <span className="font-mono tabular-nums text-sm font-semibold text-slate-900 dark:text-white shrink-0">
                           {nand.capacityRaw || '-'}
                         </span>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs text-slate-400">
+                      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                         <span className="font-mono truncate">
-                          {nand.packageType} ·{' '}
+                          {localizeValue(nand.packageType, lang)} ·{' '}
                           {nand.flashIds[0]
                             ? formatFlashIdSpaced(nand.flashIds[0])
                             : `CE ${nand.ceCount || '-'}`}
                         </span>
                         <span className="inline-flex items-center gap-1 text-[#EC265F] font-medium shrink-0 ml-2">
-                          <span>Detail</span>
+                          <span>{t.detailAction}</span>
                           <ArrowRight className="w-3 h-3" aria-hidden="true" />
                         </span>
                       </div>
@@ -680,10 +696,10 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setVisibleCount((prev) => prev + 24)}
-                    className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider bg-[#161B26] hover:bg-[#EC265F] text-slate-200 hover:text-white border border-white/15 hover:border-[#EC265F] rounded-sm transition-colors cursor-pointer"
+                    className="px-5 py-2.5 text-xs font-semibold uppercase tracking-wider bg-white dark:bg-[#161B26] hover:bg-[#EC265F] text-slate-800 dark:text-slate-200 hover:text-white border border-slate-300 dark:border-white/15 hover:border-[#EC265F] rounded-sm transition-colors cursor-pointer"
                     data-testid="load-more-matched-nands"
                   >
-                    Muat Lebih Banyak ({matchedNands.length - visibleCount} lagi)
+                    {t.loadMoreNands(matchedNands.length - visibleCount)}
                   </button>
                 </div>
               )}

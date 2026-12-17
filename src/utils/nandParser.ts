@@ -955,6 +955,173 @@ export interface ControllerSpecInfo {
   shortLabel: string;
   cacheType: string;
   formFactor: string;
+  maxNandSizeGb: number;
+  maxNandSize: string;
+}
+
+function formatControllerMaxSize(gb: number): string {
+  if (gb >= 1024 && gb % 1024 === 0) {
+    return `${gb / 1024} TB`;
+  }
+  return `${gb} GB`;
+}
+
+function resolveControllerMaxNandSize(
+  upper: string,
+  interfaceCategory: ControllerInterfaceCategory,
+): { maxNandSizeGb: number; maxNandSize: string } {
+  let gb = 256;
+
+  // M.2 NVMe PCIe
+  if (
+    upper.startsWith('MAP1602') ||
+    upper.startsWith('MAP1002') ||
+    upper.startsWith('SM2262') ||
+    upper.startsWith('SM2267') ||
+    upper.startsWith('SM2268') ||
+    upper.startsWith('SM2269') ||
+    upper.startsWith('PS5021') ||
+    upper.startsWith('RTS5762') ||
+    upper.startsWith('RTS5765')
+  ) {
+    gb = 4096;
+  } else if (
+    upper.startsWith('MAP1202') ||
+    upper.startsWith('YS9205') ||
+    upper.startsWith('SM2263') ||
+    upper.startsWith('PS5013') ||
+    upper.startsWith('RTS5766')
+  ) {
+    gb = 2048;
+  } else if (upper.startsWith('SM2261')) {
+    gb = 1024;
+  } else if (upper.startsWith('SM2322')) {
+    gb = 8192;
+  } else if (upper.startsWith('SM2320')) {
+    gb = 4096;
+  } else if (upper.startsWith('INIC')) {
+    gb = 2048;
+  } else if (upper.startsWith('SM2232')) {
+    gb = 256;
+  } else if (upper.startsWith('SM2231')) {
+    gb = 128;
+  } else if (
+    upper.startsWith('SM2258') ||
+    upper.startsWith('SM2259') ||
+    upper.startsWith('MAS0902') ||
+    upper.startsWith('MAS1102') ||
+    upper.startsWith('YS9082') ||
+    upper.startsWith('YS9083') ||
+    upper.startsWith('YS9085') ||
+    upper.startsWith('MK8115')
+  ) {
+    gb = 2048;
+  } else if (
+    upper.startsWith('PS3111') ||
+    upper.startsWith('SM2256') ||
+    upper.startsWith('SM2246') ||
+    upper.startsWith('JMF667') ||
+    upper.startsWith('JMF670') ||
+    upper.startsWith('RTS573') ||
+    upper.startsWith('SF2241') ||
+    upper.startsWith('SF228') ||
+    upper.startsWith('SF238') ||
+    upper.startsWith('SF248') ||
+    upper.startsWith('SF258') ||
+    upper.startsWith('SF268')
+  ) {
+    gb = 1024;
+  } else if (
+    upper.startsWith('SM2250') ||
+    upper.startsWith('JMF612') ||
+    upper.startsWith('JMF616') ||
+    upper.startsWith('SF2141') ||
+    upper.startsWith('SF2181')
+  ) {
+    gb = 512;
+  } else if (
+    upper.startsWith('SM2244') ||
+    upper.startsWith('SM2242') ||
+    upper.startsWith('JMF606')
+  ) {
+    gb = 256;
+  } else if (upper.startsWith('SM2240') || upper.startsWith('JMF608')) {
+    gb = 128;
+  } else if (
+    upper.startsWith('SM3282') ||
+    upper.startsWith('SM3281') ||
+    upper.startsWith('SM3280') ||
+    upper.startsWith('ZC3281') ||
+    upper.startsWith('PS2309') ||
+    upper.startsWith('PS2310') ||
+    upper.startsWith('PS2311') ||
+    upper.startsWith('IS918') ||
+    upper.startsWith('FC3379')
+  ) {
+    gb = 512;
+  } else if (
+    upper.startsWith('SM3271') ||
+    upper.startsWith('SM3270') ||
+    upper.startsWith('SM3269') ||
+    upper.startsWith('SM3268') ||
+    upper.startsWith('SM3267') ||
+    upper.startsWith('PS2307') ||
+    upper.startsWith('PS2308') ||
+    upper.startsWith('PS2270') ||
+    upper.startsWith('PS2269') ||
+    upper.startsWith('PS2268') ||
+    upper.startsWith('IS917') ||
+    upper.startsWith('IS916') ||
+    upper.startsWith('AU89103')
+  ) {
+    gb = 256;
+  } else if (
+    upper.startsWith('SM3265') ||
+    upper.startsWith('SM3263') ||
+    upper.startsWith('SM3261') ||
+    upper.startsWith('SM3260') ||
+    upper.startsWith('SM3259') ||
+    upper.startsWith('PS2267') ||
+    upper.startsWith('IS902') ||
+    upper.startsWith('IS903') ||
+    upper.startsWith('CBM2199') ||
+    upper.startsWith('CBM2099') ||
+    upper.startsWith('AU6989') ||
+    upper.startsWith('FC1179') ||
+    upper.startsWith('FC2199') ||
+    upper.startsWith('FC2279')
+  ) {
+    gb = 128;
+  } else if (
+    upper.startsWith('CBM2098') ||
+    upper.startsWith('CBM2096') ||
+    upper.startsWith('SM3257') ||
+    upper.startsWith('SM3255') ||
+    upper.startsWith('AU6987')
+  ) {
+    gb = 64;
+  } else if (
+    upper.startsWith('CBM2095') ||
+    upper.startsWith('CBM2093') ||
+    upper.startsWith('SM3254') ||
+    upper.startsWith('SM3252') ||
+    upper.startsWith('SM325A') ||
+    upper.startsWith('SM324') ||
+    upper.startsWith('SM321')
+  ) {
+    gb = 32;
+  } else if (interfaceCategory === 'M.2 NVMe') {
+    gb = 2048;
+  } else if (interfaceCategory === 'SATA') {
+    gb = 1024;
+  } else if (interfaceCategory === 'USB Flash') {
+    gb = 128;
+  }
+
+  return {
+    maxNandSizeGb: gb,
+    maxNandSize: formatControllerMaxSize(gb),
+  };
 }
 
 function resolveControllerCacheType(upper: string, interfaceCategory: ControllerInterfaceCategory): string {
@@ -1030,6 +1197,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('PS5021') ||
     upper.startsWith('RTS5765')
   ) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'M.2 NVMe');
     return {
       vendor,
       interfaceCategory: 'M.2 NVMe',
@@ -1038,6 +1206,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'M.2 NVMe · PCIe 4.0',
       cacheType: resolveControllerCacheType(upper, 'M.2 NVMe'),
       formFactor: 'M.2 2280 / 2242 NVMe',
+      ...maxSize,
     };
   }
 
@@ -1053,6 +1222,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('RTS5762') ||
     upper.startsWith('RTS5766')
   ) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'M.2 NVMe');
     return {
       vendor,
       interfaceCategory: 'M.2 NVMe',
@@ -1061,11 +1231,13 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'M.2 NVMe · PCIe 3.0',
       cacheType: resolveControllerCacheType(upper, 'M.2 NVMe'),
       formFactor: 'M.2 2280 / 2242 NVMe',
+      ...maxSize,
     };
   }
 
   // USB-to-SATA Bridge
   if (upper.startsWith('INIC')) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'USB-SATA Bridge');
     return {
       vendor,
       interfaceCategory: 'USB-SATA Bridge',
@@ -1074,11 +1246,13 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'USB-SATA III',
       cacheType: resolveControllerCacheType(upper, 'USB-SATA Bridge'),
       formFactor: 'USB 3.0 Portable / UFD',
+      ...maxSize,
     };
   }
 
   // PATA / IDE legacy
   if (upper.startsWith('SM2231') || upper.startsWith('SM2232')) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'PATA / IDE');
     return {
       vendor,
       interfaceCategory: 'PATA / IDE',
@@ -1087,6 +1261,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'PATA / IDE',
       cacheType: resolveControllerCacheType(upper, 'PATA / IDE'),
       formFactor: 'DOM / CF / PATA SSD',
+      ...maxSize,
     };
   }
 
@@ -1101,6 +1276,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('SF2141') ||
     upper.startsWith('SF2181')
   ) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'SATA');
     return {
       vendor,
       interfaceCategory: 'SATA',
@@ -1109,6 +1285,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'SATA II 3Gbps',
       cacheType: resolveControllerCacheType(upper, 'SATA'),
       formFactor: '2.5" / mSATA SATA II',
+      ...maxSize,
     };
   }
 
@@ -1137,6 +1314,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('SF258') ||
     upper.startsWith('SF268')
   ) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'SATA');
     return {
       vendor,
       interfaceCategory: 'SATA',
@@ -1145,11 +1323,13 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'SATA III 6Gbps',
       cacheType: resolveControllerCacheType(upper, 'SATA'),
       formFactor: '2.5" / M.2 SATA SSD',
+      ...maxSize,
     };
   }
 
   // Native USB 3.2 Gen 2x2 Portable SSD
   if (upper.startsWith('SM2320') || upper.startsWith('SM2322')) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'USB Flash');
     return {
       vendor,
       interfaceCategory: 'USB Flash',
@@ -1158,6 +1338,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'USB 3.2 Gen 2x2',
       cacheType: resolveControllerCacheType(upper, 'USB Flash'),
       formFactor: 'Portable External SSD',
+      ...maxSize,
     };
   }
 
@@ -1179,6 +1360,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('AU89103') ||
     upper.startsWith('FC3379')
   ) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'USB Flash');
     return {
       vendor,
       interfaceCategory: 'USB Flash',
@@ -1187,6 +1369,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'USB 3.0/3.2',
       cacheType: resolveControllerCacheType(upper, 'USB Flash'),
       formFactor: 'USB Flash Drive (UFD)',
+      ...maxSize,
     };
   }
 
@@ -1203,6 +1386,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('FC2199') ||
     upper.startsWith('FC2279')
   ) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'USB Flash');
     return {
       vendor,
       interfaceCategory: 'USB Flash',
@@ -1211,9 +1395,11 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
       shortLabel: 'USB 2.0',
       cacheType: resolveControllerCacheType(upper, 'USB Flash'),
       formFactor: 'USB Flash Drive (UFD)',
+      ...maxSize,
     };
   }
 
+  const maxSize = resolveControllerMaxNandSize(upper, 'Lainnya');
   return {
     vendor,
     interfaceCategory: 'Lainnya',
@@ -1222,6 +1408,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     shortLabel: 'Standar',
     cacheType: 'Standar',
     formFactor: 'Storage Flash',
+    ...maxSize,
   };
 }
 
@@ -1232,6 +1419,9 @@ export interface ControllerPropertiesSummary {
   vendors: ControllerVendorFamily[];
   cacheTypes: string[];
   formFactors: string[];
+  maxNandSizeGb: number;
+  maxNandSize: string;
+  nandSizeRange: string;
 }
 
 export function summarizeControllerProperties(controllers: string[]): ControllerPropertiesSummary {
@@ -1240,6 +1430,8 @@ export function summarizeControllerProperties(controllers: string[]): Controller
   const vendors = new Set<ControllerVendorFamily>();
   const cacheTypes = new Set<string>();
   const formFactors = new Set<string>();
+  let minGb = Number.POSITIVE_INFINITY;
+  let maxGb = 0;
 
   for (const ctrl of controllers) {
     const spec = classifyControllerSpec(ctrl);
@@ -1248,6 +1440,8 @@ export function summarizeControllerProperties(controllers: string[]): Controller
     if (spec.vendor !== 'Lainnya') vendors.add(spec.vendor);
     if (spec.cacheType && spec.cacheType !== 'Standar') cacheTypes.add(spec.cacheType);
     if (spec.formFactor && spec.formFactor !== 'Storage Flash') formFactors.add(spec.formFactor);
+    if (spec.maxNandSizeGb > maxGb) maxGb = spec.maxNandSizeGb;
+    if (spec.maxNandSizeGb < minGb) minGb = spec.maxNandSizeGb;
   }
 
   const preferredOrder: ControllerInterfaceCategory[] = [
@@ -1263,6 +1457,14 @@ export function summarizeControllerProperties(controllers: string[]): Controller
     .filter((cat) => (ifaceCounts.get(cat) || 0) > 0)
     .map((cat) => ({ category: cat, count: ifaceCounts.get(cat)! }));
 
+  const maxNandSize = maxGb > 0 ? formatControllerMaxSize(maxGb) : '-';
+  const nandSizeRange =
+    maxGb > 0
+      ? minGb < maxGb
+        ? `${formatControllerMaxSize(minGb)} – ${maxNandSize}`
+        : `Max ${maxNandSize}`
+      : '-';
+
   return {
     total: controllers.length,
     interfaceCounts,
@@ -1270,6 +1472,9 @@ export function summarizeControllerProperties(controllers: string[]): Controller
     vendors: Array.from(vendors),
     cacheTypes: Array.from(cacheTypes),
     formFactors: Array.from(formFactors),
+    maxNandSizeGb: maxGb,
+    maxNandSize,
+    nandSizeRange,
   };
 }
 
@@ -1296,6 +1501,8 @@ export interface ControllerCompatibilitySummary {
   interfaceDetail: string;
   generation: string;
   shortLabel: string;
+  maxNandSizeGb: number;
+  maxNandSize: string;
   compatibleCount: number;
   brands: string[];
   cellTypes: string[];
@@ -1354,6 +1561,8 @@ export function buildControllerCompatibilityIndex(
         interfaceDetail: spec.interfaceDetail,
         generation: spec.generation,
         shortLabel: spec.shortLabel,
+        maxNandSizeGb: spec.maxNandSizeGb,
+        maxNandSize: spec.maxNandSize,
         compatibleCount: matchedNands.length,
         brands,
         cellTypes,
@@ -1494,7 +1703,7 @@ export function getControllerSearchSuggestions(
   for (const ctrl of controllers) {
     const nameUpper = ctrl.name.toUpperCase();
     const vendorUpper = ctrl.vendor.toUpperCase();
-    const ifaceUpper = `${ctrl.interfaceCategory} ${ctrl.interfaceDetail} ${ctrl.generation}`.toUpperCase();
+    const ifaceUpper = `${ctrl.interfaceCategory} ${ctrl.interfaceDetail} ${ctrl.generation} ${ctrl.maxNandSize}`.toUpperCase();
 
     if (nameUpper === q) {
       scored.push({ ctrl, score: 120 });
