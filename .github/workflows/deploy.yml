@@ -34,7 +34,7 @@ jobs:
           enablement: true
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Refresh FlashMaster static catalog
         run: npm run export:catalog || echo "Menggunakan katalog statis bawaan"
