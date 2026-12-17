@@ -1,0 +1,6 @@
+{
+  "name": "FlashPulse — NAND Query & Live Scraper",
+  "description": "Katalog interaktif kueri chip memori NAND Flash, Flash ID, geometri die, dan kompatibilitas controller berbasis FlashMaster.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
