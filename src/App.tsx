@@ -47,37 +47,67 @@ export default function App() {
 
   const [footerPn, setFooterPn] = useState('');
 
-  // Silent background data sync from backend (no scraping telemetry exposed in UI)
+  // Silent background data sync from backend or static GitHub Pages catalog
   useEffect(() => {
     let active = true;
+    let source: EventSource | null = null;
+    const isGitHubPages =
+      typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('github.io');
 
-    fetch('/api/nand')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load failed'))))
-      .then((data: { records?: NandRecord[] }) => {
+    const loadStaticCatalog = async (): Promise<void> => {
+      try {
+        const res = await fetch('./data/nand-catalog.json');
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) return;
+        const data = (await res.json()) as { records?: NandRecord[] };
         if (active && Array.isArray(data.records) && data.records.length > 0) {
           setRecords(data.records);
         }
-      })
-      .catch(() => {
-        // Keep seeded records on transient network failure
-      });
-
-    const source = new EventSource('/api/stream');
-    source.onmessage = (event) => {
-      if (!active) return;
-      try {
-        const payload = JSON.parse(event.data) as { records?: NandRecord[] };
-        if (Array.isArray(payload.records) && payload.records.length > 0) {
-          setRecords(payload.records);
-        }
       } catch {
-        // Ignore malformed event
+        // Keep seeded records if static catalog is absent
       }
     };
 
+    const loadFromBackend = async (): Promise<void> => {
+      if (isGitHubPages) {
+        await loadStaticCatalog();
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/nand');
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          throw new Error('Backend API unavailable');
+        }
+        const data = (await res.json()) as { records?: NandRecord[] };
+        if (active && Array.isArray(data.records) && data.records.length > 0) {
+          setRecords(data.records);
+        }
+        if (active) {
+          source = new EventSource('/api/stream');
+          source.onmessage = (event) => {
+            if (!active) return;
+            try {
+              const payload = JSON.parse(event.data) as { records?: NandRecord[] };
+              if (Array.isArray(payload.records) && payload.records.length > 0) {
+                setRecords(payload.records);
+              }
+            } catch {
+              // Ignore malformed event
+            }
+          };
+        }
+      } catch {
+        await loadStaticCatalog();
+      }
+    };
+
+    void loadFromBackend();
+
     return () => {
       active = false;
-      source.close();
+      source?.close();
     };
   }, []);
 
@@ -133,10 +163,18 @@ export default function App() {
         (fidNorm !== null && r.flashIds.includes(fidNorm)),
     );
 
-    const canQueryBackend = Boolean(fidNorm || sanitizePartNumberQuery(trimmed));
+    const isGitHubPages =
+      typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('github.io');
+    const canQueryBackend = !isGitHubPages && Boolean(fidNorm || sanitizePartNumberQuery(trimmed));
 
     if (!canQueryBackend) {
-      if (localMatches.length > 0) {
+      if (exactLocal) {
+        setSelectedRecord(exactLocal);
+        setQueryMessage({
+          type: 'success',
+          text: `Menampilkan ${exactLocal.partNumber} (${exactLocal.brand} · ${exactLocal.capacityRaw || '-'}).`,
+        });
+      } else if (localMatches.length > 0) {
         setFilters((prev) => ({ ...prev, query: trimmed }));
         if (localMatches.length === 1) {
           setSelectedRecord(localMatches[0]);
@@ -162,6 +200,10 @@ export default function App() {
 
     try {
       const res = await fetch(`/api/nand/query?pn=${encodeURIComponent(trimmed)}`);
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Static hosting mode');
+      }
       const data = (await res.json()) as {
         record?: NandRecord | null;
         error?: string;
@@ -213,16 +255,25 @@ export default function App() {
         text: data.error || `Part number atau kata kunci "${trimmed}" tidak ditemukan.`,
       });
     } catch {
-      if (localMatches.length > 0) {
-        setFilters((prev) => ({ ...prev, query: trimmed }));
+      if (exactLocal) {
+        setSelectedRecord(exactLocal);
         setQueryMessage({
-          type: 'info',
-          text: `Menampilkan ${localMatches.length} hasil lokal untuk "${trimmed}".`,
+          type: 'success',
+          text: `Menampilkan ${exactLocal.partNumber} (${exactLocal.brand} · ${exactLocal.capacityRaw || '-'}).`,
+        });
+      } else if (localMatches.length > 0) {
+        setFilters((prev) => ({ ...prev, query: trimmed }));
+        if (localMatches.length === 1) {
+          setSelectedRecord(localMatches[0]);
+        }
+        setQueryMessage({
+          type: 'success',
+          text: `Menampilkan ${localMatches.length} chip NAND yang cocok dengan "${trimmed}".`,
         });
       } else {
         setQueryMessage({
           type: 'error',
-          text: 'Koneksi pencarian bermasalah, coba kembali.',
+          text: `Part number atau kata kunci "${trimmed}" tidak ditemukan di katalog.`,
         });
       }
     } finally {
@@ -239,10 +290,18 @@ export default function App() {
       return;
     }
 
+    const isGitHubPages =
+      typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('github.io');
+    if (isGitHubPages) {
+      setIsModalLoadingDetails(false);
+      return;
+    }
+
     setIsModalLoadingDetails(true);
     try {
       const res = await fetch(`/api/nand/query?pn=${encodeURIComponent(record.partNumber)}`);
-      if (!res.ok) return;
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) return;
       const data = (await res.json()) as { record?: NandRecord | null };
       if (data.record) {
         const hydrated = data.record;
@@ -258,7 +317,7 @@ export default function App() {
         );
       }
     } catch {
-      // Retain basic record when hydration fails transiently
+      // Retain basic record when hydration fails transiently or in static mode
     } finally {
       setIsModalLoadingDetails(false);
     }
