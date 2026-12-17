@@ -8,6 +8,7 @@ import {
   NandRecord,
   NandSearchSuggestion,
 } from '../utils/nandParser';
+import { VendorEmblem } from './VendorBadge';
 
 interface NandEditorialGridProps {
   records: NandRecord[];
@@ -245,22 +246,25 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                             isActive ? 'bg-[#EC265F]/25' : 'hover:bg-white/[0.05]'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono text-xs font-semibold text-white truncate">
-                                {item.record.partNumber}
-                              </span>
-                              {item.matchType !== 'Part Number' && (
-                                <span className="font-mono text-[11px] text-[#22D3EE] truncate">
-                                  {item.matchType}:{' '}
-                                  {item.matchType === 'NAND ID'
-                                    ? formatFlashIdSpaced(item.matchValue)
-                                    : item.matchValue}
+                          <div className="flex items-center gap-3 min-w-0">
+                            <VendorEmblem vendor={item.record.brand} size="sm" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-xs font-semibold text-white truncate">
+                                  {item.record.partNumber}
                                 </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                              {fullDescriptor || item.record.brand} · {item.record.capacityRaw || '-'} · {item.record.packageType}
+                                {item.matchType !== 'Part Number' && (
+                                  <span className="font-mono text-[11px] text-[#22D3EE] truncate">
+                                    {item.matchType}:{' '}
+                                    {item.matchType === 'NAND ID'
+                                      ? formatFlashIdSpaced(item.matchValue)
+                                      : item.matchValue}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                {fullDescriptor || item.record.brand} · {item.record.capacityRaw || '-'} · {item.record.packageType}
+                              </div>
                             </div>
                           </div>
                           <span className="font-mono tabular-nums text-[11px] text-slate-400 shrink-0">
@@ -472,9 +476,12 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                     >
                       {/* Card Top Metadata */}
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className={isCrimson ? 'text-white/85 font-medium truncate' : 'text-slate-400 truncate'}>
-                          {rec.capacityRaw || '-'} · {rec.cellType}
-                        </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <VendorEmblem vendor={rec.brand} size="sm" inverted={isCrimson} />
+                          <span className={isCrimson ? 'text-white/90 font-medium truncate' : 'text-slate-400 truncate'}>
+                            {rec.capacityRaw || '-'} · {rec.cellType}
+                          </span>
+                        </div>
                         <span
                           className={`inline-flex items-center gap-1 font-mono tabular-nums px-1.5 py-0.5 border text-[11px] rounded-xs shrink-0 ${
                             isCrimson
@@ -571,11 +578,7 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                         : 'hover:bg-white/[0.03]'
                     }`}
                   >
-                    {isHighlightedRow && (
-                      <div className="w-10 h-10 rounded-xs bg-[#EC265F] shrink-0 flex items-center justify-center font-mono text-[10px] font-bold text-white">
-                        {rec.cellType}
-                      </div>
-                    )}
+                    <VendorEmblem vendor={rec.brand} size="md" />
                     <div className="min-w-0 flex-1">
                       <div className="font-mono text-xs font-semibold text-white truncate">
                         {rec.partNumber}
@@ -648,16 +651,19 @@ export const NandEditorialGrid: React.FC<NandEditorialGridProps> = ({
                 className="text-left bg-[#141822] border border-white/[0.08] hover:border-white/20 rounded-sm overflow-hidden flex flex-col justify-between transition-colors cursor-pointer"
               >
                 <div
-                  className={`h-20 px-4 py-3 flex items-start justify-between ${
+                  className={`h-20 px-4 py-3 flex items-center justify-between gap-2 ${
                     isPinkStrip
                       ? 'bg-gradient-to-br from-[#EC265F] to-[#9D174D]'
                       : 'bg-[#191F2C]'
                   }`}
                 >
-                  <span className="text-[11px] font-medium text-white/90">
-                    {rec.brand}
-                  </span>
-                  <span className="font-mono text-[11px] text-white/75">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <VendorEmblem vendor={rec.brand} size="md" inverted={isPinkStrip} />
+                    <span className="text-xs font-medium text-white/95 truncate">
+                      {rec.brand}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-white/75 shrink-0">
                     {rec.workingMode}
                   </span>
                 </div>

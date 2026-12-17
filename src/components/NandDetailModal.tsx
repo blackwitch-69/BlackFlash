@@ -14,6 +14,7 @@ import {
   NandRecord,
   summarizeControllerProperties,
 } from '../utils/nandParser';
+import { VendorEmblem } from './VendorBadge';
 
 interface NandDetailModalProps {
   record: NandRecord | null;
@@ -209,34 +210,37 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            {primaryFlashIdSpaced ? (
-              <div className="space-y-0.5">
-                <h2 className="text-2xl sm:text-3xl font-bold font-mono text-white tracking-wider">
-                  {primaryFlashIdSpaced}
-                </h2>
-                <div className="text-sm font-mono text-[#22D3EE]">
-                  {record.partNumber}
+          <div className="flex items-start gap-3.5">
+            <VendorEmblem vendor={record.brand} size="lg" className="mt-1" />
+            <div className="space-y-1.5 min-w-0">
+              {primaryFlashIdSpaced ? (
+                <div className="space-y-0.5">
+                  <h2 className="text-2xl sm:text-3xl font-bold font-mono text-white tracking-wider">
+                    {primaryFlashIdSpaced}
+                  </h2>
+                  <div className="text-sm font-mono text-[#22D3EE]">
+                    {record.partNumber}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <h2 className="text-xl sm:text-2xl font-bold font-mono text-white tracking-tight">
-                {record.partNumber}
-              </h2>
-            )}
+              ) : (
+                <h2 className="text-xl sm:text-2xl font-bold font-mono text-white tracking-tight">
+                  {record.partNumber}
+                </h2>
+              )}
 
-            {nandDescriptor && (
-              <div
-                className="text-xs sm:text-sm font-mono font-semibold text-emerald-300"
-                data-testid="modal-nand-descriptor"
-              >
-                {nandDescriptor}
-              </div>
-            )}
+              {nandDescriptor && (
+                <div
+                  className="text-xs sm:text-sm font-mono font-semibold text-emerald-300"
+                  data-testid="modal-nand-descriptor"
+                >
+                  {nandDescriptor}
+                </div>
+              )}
 
-            <p className="text-xs sm:text-sm text-slate-400">
-              {subtitleParts.join(' · ')}
-            </p>
+              <p className="text-xs sm:text-sm text-slate-400">
+                {subtitleParts.join(' · ')}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -272,9 +276,12 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                       className="text-left p-3 bg-[#141822] hover:bg-[#1A202D] border border-white/[0.08] hover:border-[#22D3EE]/50 rounded-sm transition-colors cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-semibold text-white truncate">
-                          {sim.partNumber}
-                        </span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <VendorEmblem vendor={sim.brand} size="xs" />
+                          <span className="font-mono text-xs font-semibold text-white truncate">
+                            {sim.partNumber}
+                          </span>
+                        </div>
                         <span className="font-mono text-[11px] text-slate-300 shrink-0">
                           {sim.capacityRaw || '-'}
                         </span>
@@ -303,9 +310,12 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
               </h3>
 
               <dl className="space-y-2.5 text-xs">
-                <div className="grid grid-cols-[118px_1fr] gap-2 items-start">
+                <div className="grid grid-cols-[118px_1fr] gap-2 items-center">
                   <dt className="text-slate-400">Vendor</dt>
-                  <dd className="text-white font-medium">{record.brand}</dd>
+                  <dd className="text-white font-medium flex items-center gap-2">
+                    <VendorEmblem vendor={record.brand} size="xs" />
+                    <span>{record.brand}</span>
+                  </dd>
                 </div>
 
                 <div className="grid grid-cols-[118px_1fr] gap-2 items-start">
@@ -689,13 +699,16 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                     data-testid="selected-controller-properties"
                   >
                     <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#22D3EE]">
-                          Properti Controller
-                        </span>
-                        <span className="font-mono text-sm font-bold text-white truncate">
-                          {selectedControllerDetail.name}
-                        </span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <VendorEmblem vendor={selectedControllerDetail.spec.vendor} size="md" />
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#22D3EE]">
+                            Properti Controller
+                          </span>
+                          <span className="font-mono text-sm font-bold text-white truncate">
+                            {selectedControllerDetail.name}
+                          </span>
+                        </div>
                       </div>
                       <button
                         type="button"
@@ -714,9 +727,12 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                           {selectedControllerDetail.name}
                         </dd>
                       </div>
-                      <div className="grid grid-cols-[125px_1fr] gap-2">
+                      <div className="grid grid-cols-[125px_1fr] gap-2 items-center">
                         <dt className="text-slate-400">Vendor</dt>
-                        <dd className="text-slate-200">{selectedControllerDetail.spec.vendor}</dd>
+                        <dd className="text-slate-200 flex items-center gap-2">
+                          <VendorEmblem vendor={selectedControllerDetail.spec.vendor} size="xs" />
+                          <span>{selectedControllerDetail.spec.vendor}</span>
+                        </dd>
                       </div>
                       <div className="grid grid-cols-[125px_1fr] gap-2">
                         <dt className="text-slate-400">Interface</dt>
@@ -783,7 +799,10 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                                 {ctrl}
                               </td>
                               <td className="px-3 py-2 text-slate-300 whitespace-nowrap">
-                                {spec.vendor}
+                                <span className="inline-flex items-center gap-2">
+                                  <VendorEmblem vendor={spec.vendor} size="xs" />
+                                  <span>{spec.vendor}</span>
+                                </span>
                               </td>
                               <td className="px-3 py-2 font-mono text-[#22D3EE] whitespace-nowrap">
                                 {spec.interfaceCategory}
@@ -824,6 +843,7 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                           }`}
                         >
                           <div className="flex items-center gap-1.5">
+                            <VendorEmblem vendor={spec.vendor} size="xs" inverted={isSelected} />
                             <span className="font-semibold text-white">{ctrl}</span>
                             <span
                               className={`text-[10px] ${
@@ -834,7 +854,7 @@ export const NandDetailModal: React.FC<NandDetailModalProps> = ({
                             </span>
                           </div>
                           <div
-                            className={`text-[10px] mt-0.5 ${
+                            className={`text-[10px] mt-0.5 pl-6.5 ${
                               isSelected ? 'text-white/95' : 'text-[#22D3EE]'
                             }`}
                           >

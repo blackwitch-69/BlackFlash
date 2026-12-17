@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Cpu, Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 import {
   buildControllerCompatibilityIndex,
   classifyControllerSpec,
@@ -16,6 +16,7 @@ import {
   sortCellTypes,
   sortPackageCategories,
 } from '../utils/nandParser';
+import { VendorEmblem } from './VendorBadge';
 
 interface ControllerFinderViewProps {
   records: NandRecord[];
@@ -346,12 +347,15 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                         isActive ? 'bg-[#EC265F]/25' : 'hover:bg-white/[0.05]'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="font-mono text-xs font-semibold text-white truncate">
-                          {ctrl.name}
-                        </div>
-                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                          {ctrl.vendor} · {ctrl.shortLabel}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <VendorEmblem vendor={ctrl.vendor} size="sm" />
+                        <div className="min-w-0">
+                          <div className="font-mono text-xs font-semibold text-white truncate">
+                            {ctrl.name}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                            {ctrl.vendor} · {ctrl.shortLabel}
+                          </div>
                         </div>
                       </div>
                       <span className="font-mono tabular-nums text-xs text-[#22D3EE] shrink-0">
@@ -501,14 +505,17 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                         : 'hover:bg-white/[0.03] text-slate-200'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="font-mono text-sm font-semibold truncate">{ctrl.name}</div>
-                      <div
-                        className={`text-[11px] truncate mt-0.5 ${
-                          isSelected ? 'text-white/90' : 'text-slate-400'
-                        }`}
-                      >
-                        {ctrl.vendor} · {ctrl.shortLabel}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <VendorEmblem vendor={ctrl.vendor} size="sm" inverted={isSelected} />
+                      <div className="min-w-0">
+                        <div className="font-mono text-sm font-semibold truncate">{ctrl.name}</div>
+                        <div
+                          className={`text-[11px] truncate mt-0.5 ${
+                            isSelected ? 'text-white/90' : 'text-slate-400'
+                          }`}
+                        >
+                          {ctrl.vendor} · {ctrl.shortLabel}
+                        </div>
                       </div>
                     </div>
 
@@ -529,10 +536,15 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
         {/* Right 8 Columns: Compatible NAND Chips for Selected Controller */}
         <div className="lg:col-span-8 space-y-5">
           <div className="bg-[#141822] border border-white/[0.08] rounded-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-sm bg-[#EC265F]/20 border border-[#EC265F]/40 flex items-center justify-center shrink-0">
-                <Cpu className="w-4 h-4 text-[#EC265F]" aria-hidden="true" />
-              </div>
+            <div className="flex items-center gap-3.5 min-w-0">
+              <VendorEmblem
+                vendor={
+                  activeControllerName
+                    ? activeControllerSummary?.vendor || classifyControllerVendor(activeControllerName)
+                    : 'Lainnya'
+                }
+                size="lg"
+              />
               <div className="min-w-0">
                 <h2 className="text-base font-semibold text-white truncate">
                   {activeControllerName
@@ -630,13 +642,16 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                       className="text-left bg-[#141822] border border-white/[0.08] hover:border-[#22D3EE]/60 rounded-sm p-5 flex flex-col justify-between transition-colors cursor-pointer group"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="text-xs font-mono text-slate-300 block truncate">
-                            {fullDescriptor || nand.brand}
-                          </span>
-                          <h3 className="font-mono text-base font-bold text-white mt-0.5 group-hover:text-[#22D3EE] transition-colors">
-                            {nand.partNumber}
-                          </h3>
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <VendorEmblem vendor={nand.brand} size="sm" className="mt-0.5" />
+                          <div className="min-w-0">
+                            <span className="text-xs font-mono text-slate-300 block truncate">
+                              {fullDescriptor || nand.brand}
+                            </span>
+                            <h3 className="font-mono text-base font-bold text-white mt-0.5 group-hover:text-[#22D3EE] transition-colors">
+                              {nand.partNumber}
+                            </h3>
+                          </div>
                         </div>
                         <span className="font-mono tabular-nums text-sm font-semibold text-white shrink-0">
                           {nand.capacityRaw || '-'}
