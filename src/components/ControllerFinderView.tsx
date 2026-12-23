@@ -544,7 +544,7 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
         {/* Right 8 Columns: Compatible NAND Chips for Selected Controller */}
         <div className="lg:col-span-8 space-y-5">
           <div className="bg-white dark:bg-[#141822] border border-slate-200 dark:border-white/[0.08] rounded-sm p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs dark:shadow-none">
-            <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-3.5 min-w-0">
               <VendorEmblem
                 vendor={
                   activeControllerName
@@ -554,14 +554,14 @@ export const ControllerFinderView: React.FC<ControllerFinderViewProps> = ({
                 size="lg"
               />
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white break-words">
                   {activeControllerName
                     ? t.compatibleHeader(activeControllerName)
                     : t.selectPrompt}
                 </h2>
                 {activeControllerName && activeControllerSpec && (
                   <div
-                    className="text-xs font-mono text-cyan-700 dark:text-[#22D3EE] mt-0.5 truncate"
+                    className="text-xs font-mono text-cyan-700 dark:text-[#22D3EE] mt-0.5 leading-relaxed break-words"
                     data-testid="active-controller-interface"
                   >
                     {localizeValue(

@@ -42,6 +42,13 @@ jobs:
       - name: Build static bundle
         run: npm run build
 
+      - name: Verify GitHub Pages artifact contents
+        run: |
+          test -f dist/index.html
+          test -f dist/.nojekyll
+          test -f dist/data/nand-catalog.json
+          node -e "const d = JSON.parse(require('fs').readFileSync('dist/data/nand-catalog.json','utf8')); if (!Array.isArray(d.records) || d.records.length < 100) { throw new Error('Invalid nand-catalog.json: ' + (d.records?.length || 0)); } console.log('Verified static catalog:', d.records.length, 'records');"
+
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
