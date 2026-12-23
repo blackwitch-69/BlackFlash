@@ -236,6 +236,8 @@ import {
   formatNandDescriptor,
   formatCompactNandSpec,
   classifyControllerSpec,
+  enrichControllersWithRayMx,
+  enrichControllersWithRealtek,
   summarizeControllerProperties,
 } from './nandParser';
 
@@ -443,6 +445,79 @@ test('classifyControllerSpec and buildControllerCompatibilityIndex assign SATA, 
   assert.ok(summary.formFactors.includes('M.2 2280 / 2242 NVMe'));
   assert.equal(summary.maxNandSize, '4 TB');
   assert.equal(summary.nandSizeRange, '512 GB – 4 TB');
+
+  // Realtek SSD controllers
+  const rts5735 = classifyControllerSpec('RTS5735DL');
+  assert.equal(rts5735.vendor, 'Realtek');
+  assert.equal(rts5735.interfaceCategory, 'SATA');
+  assert.equal(rts5735.maxNandSize, '2 TB');
+  assert.equal(rts5735.cacheType, 'DRAM-less');
+
+  const rts5762 = classifyControllerSpec('RTS5762');
+  assert.equal(rts5762.interfaceCategory, 'M.2 NVMe');
+  assert.ok(rts5762.generation.includes('PCIe 3.0'));
+  assert.equal(rts5762.cacheType, 'External DRAM');
+  assert.equal(rts5762.maxNandSize, '2 TB');
+
+  const rts5765 = classifyControllerSpec('RTS5765DL');
+  assert.equal(rts5765.interfaceCategory, 'M.2 NVMe');
+  assert.ok(rts5765.generation.includes('PCIe 3.0'));
+  assert.equal(rts5765.cacheType, 'DRAM-less (HMB)');
+  assert.equal(rts5765.maxNandSize, '2 TB');
+
+  const rts5766 = classifyControllerSpec('RTS5766DL');
+  assert.ok(rts5766.generation.includes('PCIe 3.0'));
+  assert.equal(rts5766.cacheType, 'DRAM-less (HMB)');
+
+  const rts5772 = classifyControllerSpec('RTS5772DL');
+  assert.equal(rts5772.interfaceCategory, 'M.2 NVMe');
+  assert.ok(rts5772.generation.includes('PCIe 4.0'));
+  assert.equal(rts5772.cacheType, 'DRAM-less (HMB)');
+  assert.equal(rts5772.maxNandSize, '2 TB');
+
+  const rts5782 = classifyControllerSpec('RTS5782');
+  assert.equal(rts5782.interfaceCategory, 'M.2 NVMe');
+  assert.ok(rts5782.generation.includes('PCIe 5.0'));
+  assert.equal(rts5782.cacheType, 'External DRAM');
+  assert.equal(rts5782.maxNandSize, '4 TB');
+
+  const b58rChip = parseFlashDataRecord({
+    partNumber: 'MT29F1T08EBLCH',
+    brand: 'Micron',
+    flashProcess: 'B58R',
+    flashType: 'TLC',
+    flashCapacity: '128',
+    flashUnit: 'GB',
+  })!;
+  const enrichedB58r = enrichControllersWithRealtek(b58rChip);
+  assert.ok(enrichedB58r.controllers.includes('RTS5772DL'));
+  assert.ok(enrichedB58r.controllers.includes('RTS5782'));
+  assert.ok(!enrichedB58r.controllers.includes('RTS5731'));
+
+  // RayMX SSD controllers
+  const rm1135 = classifyControllerSpec('RM1135');
+  assert.equal(rm1135.vendor, 'RayMX');
+  assert.equal(rm1135.interfaceCategory, 'SATA');
+  assert.ok(rm1135.generation.includes('SATA III'));
+  assert.equal(rm1135.cacheType, 'DRAM-less');
+  assert.equal(rm1135.maxNandSize, '2 TB');
+
+  const rm1132 = classifyControllerSpec('RM1132');
+  assert.equal(rm1132.vendor, 'RayMX');
+  assert.equal(rm1132.maxNandSize, '1 TB');
+
+  const b27aChip = parseFlashDataRecord({
+    partNumber: 'MT29F1T08EEHBF',
+    brand: 'Micron',
+    flashProcess: 'B27A',
+    flashType: 'TLC',
+    flashCapacity: '128',
+    flashUnit: 'GB',
+  })!;
+  const enrichedB27a = enrichControllersWithRayMx(b27aChip);
+  assert.ok(enrichedB27a.controllers.includes('RM1135'));
+  assert.ok(enrichedB27a.controllers.includes('RM1135T'));
+  assert.ok(!enrichedB27a.controllers.includes('RM1132'));
 });
 
 

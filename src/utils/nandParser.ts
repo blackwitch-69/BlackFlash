@@ -902,7 +902,10 @@ export const OFFICIAL_CONTROLLERS: string[] = [
   'FC1179', 'FC1179S', 'FC2199S', 'FC2279S', 'FC3379',
   'MAP1002', 'MAP1202', 'MAP1602', 'MAS0902', 'MAS1102', 'MK8115',
   'YS9082HC', 'YS9082HP', 'YS9082HT', 'YS9083XT', 'YS9085N', 'YS9205',
-  'RTS5732DL', 'RTS5735DL', 'RTS5762', 'RTS5765', 'INIC6081', 'SF2281', 'SF2582',
+  'RTS5731', 'RTS5732', 'RTS5732DL', 'RTS5733DL', 'RTS5735DL',
+  'RTS5762', 'RTS5763DL', 'RTS5765DL', 'RTS5766DL', 'RTS5772DL', 'RTS5782',
+  'RM1132', 'RM1135', 'RM1135T', 'RM1135G', 'RM1135N',
+  'INIC6081', 'SF2281', 'SF2582',
 ];
 
 export type ControllerVendorFamily =
@@ -915,6 +918,7 @@ export type ControllerVendorFamily =
   | 'Alcor'
   | 'FirstChip'
   | 'Realtek'
+  | 'RayMX'
   | 'JMicron'
   | 'Maxiotek'
   | 'SandForce'
@@ -932,6 +936,7 @@ export function classifyControllerVendor(controller: string): ControllerVendorFa
   if (upper.startsWith('AU')) return 'Alcor';
   if (upper.startsWith('FC')) return 'FirstChip';
   if (upper.startsWith('RTS')) return 'Realtek';
+  if (upper.startsWith('RM')) return 'RayMX';
   if (upper.startsWith('JMF') || upper.startsWith('JMS')) return 'JMicron';
   if (upper.startsWith('MK')) return 'Maxiotek';
   if (upper.startsWith('SF')) return 'SandForce';
@@ -981,8 +986,7 @@ function resolveControllerMaxNandSize(
     upper.startsWith('SM2268') ||
     upper.startsWith('SM2269') ||
     upper.startsWith('PS5021') ||
-    upper.startsWith('RTS5762') ||
-    upper.startsWith('RTS5765')
+    upper.startsWith('RTS5782')
   ) {
     gb = 4096;
   } else if (
@@ -990,7 +994,11 @@ function resolveControllerMaxNandSize(
     upper.startsWith('YS9205') ||
     upper.startsWith('SM2263') ||
     upper.startsWith('PS5013') ||
-    upper.startsWith('RTS5766')
+    upper.startsWith('RTS5762') ||
+    upper.startsWith('RTS5763') ||
+    upper.startsWith('RTS5765') ||
+    upper.startsWith('RTS5766') ||
+    upper.startsWith('RTS5772')
   ) {
     gb = 2048;
   } else if (upper.startsWith('SM2261')) {
@@ -1013,6 +1021,8 @@ function resolveControllerMaxNandSize(
     upper.startsWith('YS9082') ||
     upper.startsWith('YS9083') ||
     upper.startsWith('YS9085') ||
+    upper.startsWith('RTS5735') ||
+    upper.startsWith('RM1135') ||
     upper.startsWith('MK8115')
   ) {
     gb = 2048;
@@ -1023,6 +1033,7 @@ function resolveControllerMaxNandSize(
     upper.startsWith('JMF667') ||
     upper.startsWith('JMF670') ||
     upper.startsWith('RTS573') ||
+    upper.startsWith('RM1132') ||
     upper.startsWith('SF2241') ||
     upper.startsWith('SF228') ||
     upper.startsWith('SF238') ||
@@ -1136,8 +1147,10 @@ function resolveControllerCacheType(upper: string, interfaceCategory: Controller
     upper.startsWith('SM2269') ||
     upper.startsWith('PS5013') ||
     upper.startsWith('PS5021') ||
+    upper.startsWith('RTS5763') ||
     upper.startsWith('RTS5765') ||
-    upper.startsWith('RTS5766')
+    upper.startsWith('RTS5766') ||
+    upper.startsWith('RTS5772')
   ) {
     return 'DRAM-less (HMB)';
   }
@@ -1147,6 +1160,7 @@ function resolveControllerCacheType(upper: string, interfaceCategory: Controller
     upper.startsWith('SM2262') ||
     upper.startsWith('SM2263EN') ||
     upper.startsWith('RTS5762') ||
+    upper.startsWith('RTS5782') ||
     upper.startsWith('SM2246EN') ||
     upper.startsWith('SM2250') ||
     upper.startsWith('SM2256') ||
@@ -1188,6 +1202,21 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
   const upper = cleanName.toUpperCase();
   const vendor = classifyControllerVendor(cleanName);
 
+  // M.2 NVMe PCIe Gen5 x4
+  if (upper.startsWith('RTS5782')) {
+    const maxSize = resolveControllerMaxNandSize(upper, 'M.2 NVMe');
+    return {
+      vendor,
+      interfaceCategory: 'M.2 NVMe',
+      interfaceDetail: 'M.2 NVMe / PCIe',
+      generation: 'PCIe 5.0 x4 (NVMe 2.0)',
+      shortLabel: 'M.2 NVMe · PCIe 5.0',
+      cacheType: resolveControllerCacheType(upper, 'M.2 NVMe'),
+      formFactor: 'M.2 2280 NVMe Gen5',
+      ...maxSize,
+    };
+  }
+
   // M.2 NVMe PCIe Gen4 x4
   if (
     upper.startsWith('MAP1602') ||
@@ -1195,7 +1224,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('SM2268') ||
     upper.startsWith('SM2269') ||
     upper.startsWith('PS5021') ||
-    upper.startsWith('RTS5765')
+    upper.startsWith('RTS5772')
   ) {
     const maxSize = resolveControllerMaxNandSize(upper, 'M.2 NVMe');
     return {
@@ -1220,6 +1249,8 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('SM2263') ||
     upper.startsWith('PS5013') ||
     upper.startsWith('RTS5762') ||
+    upper.startsWith('RTS5763') ||
+    upper.startsWith('RTS5765') ||
     upper.startsWith('RTS5766')
   ) {
     const maxSize = resolveControllerMaxNandSize(upper, 'M.2 NVMe');
@@ -1304,6 +1335,7 @@ export function classifyControllerSpec(controller: string): ControllerSpecInfo {
     upper.startsWith('YS9083') ||
     upper.startsWith('YS9085') ||
     upper.startsWith('RTS573') ||
+    upper.startsWith('RM113') ||
     upper.startsWith('JMF606') ||
     upper.startsWith('JMF667') ||
     upper.startsWith('JMF670') ||
@@ -1480,6 +1512,175 @@ export function summarizeControllerProperties(controllers: string[]): Controller
 
 export function normalizeControllerName(raw: string): string {
   return raw.replace(/系列$/, '').trim();
+}
+
+export function getCompatibleRealtekControllers(record: Pick<NandRecord, 'brand' | 'processNode' | 'generation' | 'cellType' | 'capacityGb'>): string[] {
+  const procGen = `${record.processNode || ''} ${record.generation || ''}`;
+  const brand = record.brand || '';
+  const cell = (record.cellType || '').toUpperCase();
+  const capGb = record.capacityGb;
+
+  const isCapLe = (maxGb: number): boolean => !capGb || capGb <= maxGb;
+  const isCell = (allowed: string[]): boolean => allowed.includes(cell);
+  const isBrand = (regex: RegExp): boolean => regex.test(brand);
+
+  const isL06B = /\bL06B\b/i.test(procGen);
+  const isB16A = /\bB16A\b/i.test(procGen);
+  const isB17A = /\bB17A\b/i.test(procGen);
+  const isB27A = /\bB27A\b/i.test(procGen);
+  const isB27B = /\bB27B\b/i.test(procGen);
+  const isB37R = /\bB37R\b/i.test(procGen);
+  const isB47R = /\bB47R\b/i.test(procGen);
+  const isB58R = /\bB58R\b/i.test(procGen);
+  const isN18A = /\bN18A\b/i.test(procGen);
+  const isN28A = /\bN28A\b/i.test(procGen);
+  const isN38A = /\bN38A\b/i.test(procGen);
+
+  const isKioxiaFamily = isBrand(/Toshiba|Kioxia|SanDisk/i);
+  const isBiCS3 = isKioxiaFamily && /BiCS3/i.test(procGen);
+  const isBiCS4 = isKioxiaFamily && /BiCS4/i.test(procGen);
+  const isBiCS5 = isKioxiaFamily && /BiCS5/i.test(procGen);
+  const isBiCS6 = isKioxiaFamily && /BiCS6/i.test(procGen);
+  const isBiCS8 = isKioxiaFamily && /BiCS8/i.test(procGen);
+
+  const isHynix = isBrand(/Hynix/i);
+  const isHYV4 = isHynix && /HYV4|3DV4/i.test(procGen);
+  const isHYV5 = isHynix && /HYV5|3DV5/i.test(procGen);
+  const isHYV6 = isHynix && /HYV6|3DV6/i.test(procGen);
+  const isHYV7 = isHynix && /HYV7|3DV7/i.test(procGen);
+  const isHYV8 = isHynix && /HYV8|3DV8/i.test(procGen);
+
+  const ymtcNode = (record.processNode || '').toUpperCase();
+  const isYMTC = (nodes: string[]): boolean => isBrand(/YMTC/i) && nodes.includes(ymtcNode);
+
+  const matched: string[] = [];
+
+  if (isCapLe(1024) && isCell(['MLC', 'TLC', '3D MLC', '3D TLC']) && (isL06B || isB16A || isB17A || isBiCS3 || isHYV4)) {
+    matched.push('RTS5731', 'RTS5732');
+  }
+  if (isCapLe(1024) && isCell(['MLC', 'TLC', '3D MLC', '3D TLC']) && (isL06B || isB16A || isB17A || isBiCS3 || isBiCS4 || isHYV4 || isYMTC(['JGS']))) {
+    matched.push('RTS5732DL');
+  }
+  if (isCapLe(1024) && (isB16A || isB17A || isB27A || isBiCS3 || isBiCS4 || isHYV4 || isHYV5 || isYMTC(['JGS', 'TAS']))) {
+    matched.push('RTS5733DL');
+  }
+  if (isCapLe(2048) && (isB16A || isB17A || isB27A || isB27B || isN18A || isBiCS3 || isBiCS4 || isBiCS5 || isHYV4 || isHYV5 || isHYV6 || isYMTC(['JGS', 'TAS']))) {
+    matched.push('RTS5735DL');
+  }
+  if (isCapLe(2048) && (isB16A || isB17A || isB27A || isB27B || isN18A || isN28A || isBiCS3 || isBiCS4 || isHYV4 || isHYV5 || isYMTC(['JGS']))) {
+    matched.push('RTS5762');
+  }
+  if (isCapLe(2048) && (isB16A || isB17A || isB27A || isN18A || isBiCS3 || isBiCS4 || isHYV4 || isHYV5 || isYMTC(['JGS']))) {
+    matched.push('RTS5763DL');
+  }
+  if (isCapLe(2048) && (isB16A || isB17A || isB27A || isB27B || isB37R || isB47R || isN18A || isN28A || isN38A || isBiCS3 || isBiCS4 || isBiCS5 || isHYV5 || isHYV6 || isYMTC(['JGS', 'TAS']))) {
+    matched.push('RTS5765DL');
+  }
+  if (isCapLe(2048) && (isB27A || isB27B || isB37R || isB47R || isN28A || isN38A || isBiCS4 || isBiCS5 || isHYV5 || isHYV6 || isYMTC(['TAS']))) {
+    matched.push('RTS5766DL');
+  }
+  if (isCapLe(2048) && (isB47R || isB58R || isN38A || isBiCS5 || isBiCS6 || isHYV6 || isHYV7 || isYMTC(['TAS', 'WDS', 'WYS', 'EMS']))) {
+    matched.push('RTS5772DL');
+  }
+  if (isCapLe(4096) && (isB58R || isBiCS6 || isBiCS8 || isHYV7 || isHYV8 || isYMTC(['WDS', 'EMS', 'SQS', 'PTS']))) {
+    matched.push('RTS5782');
+  }
+
+  return matched;
+}
+
+export function enrichControllersWithRealtek(record: NandRecord): NandRecord {
+  const realtekMatches = getCompatibleRealtekControllers(record);
+  if (realtekMatches.length === 0) return record;
+
+  const existingUpper = new Set(record.controllers.map((c) => normalizeControllerName(c).toUpperCase()));
+  const additions = realtekMatches.filter((ctrl) => !existingUpper.has(ctrl.toUpperCase()));
+  if (additions.length === 0) return record;
+
+  return {
+    ...record,
+    controllers: [...record.controllers, ...additions].sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+export function getCompatibleRayMxControllers(
+  record: Pick<NandRecord, 'brand' | 'processNode' | 'generation' | 'cellType' | 'capacityGb'>,
+): string[] {
+  const procGen = `${record.processNode || ''} ${record.generation || ''}`;
+  const brand = record.brand || '';
+  const cell = (record.cellType || '').toUpperCase();
+  const capGb = record.capacityGb;
+
+  const isCapLe = (maxGb: number): boolean => !capGb || capGb <= maxGb;
+  const isCell = (allowed: string[]): boolean => allowed.includes(cell);
+  const isBrand = (regex: RegExp): boolean => regex.test(brand);
+
+  const isL06B = /\bL06B\b/i.test(procGen);
+  const isB16A = /\bB16A\b/i.test(procGen);
+  const isB17A = /\bB17A\b/i.test(procGen);
+  const isB27A = /\bB27A\b/i.test(procGen);
+  const isB27B = /\bB27B\b/i.test(procGen);
+  const isN18A = /\bN18A\b/i.test(procGen);
+  const isN28A = /\bN28A\b/i.test(procGen);
+  const isN38A = /\bN38A\b/i.test(procGen);
+
+  const isKioxiaFamily = isBrand(/Toshiba|Kioxia|SanDisk/i);
+  const isBiCS3 = isKioxiaFamily && /BiCS3/i.test(procGen);
+  const isBiCS4 = isKioxiaFamily && /BiCS4/i.test(procGen);
+  const isBiCS5 = isKioxiaFamily && /BiCS5/i.test(procGen);
+
+  const isHynix = isBrand(/Hynix/i);
+  const isHYV4 = isHynix && /HYV4|3DV4/i.test(procGen);
+  const isHYV5 = isHynix && /HYV5|3DV5/i.test(procGen);
+  const isHYV6 = isHynix && /HYV6|3DV6/i.test(procGen);
+
+  const ymtcNode = (record.processNode || '').toUpperCase();
+  const isYMTC = (nodes: string[]): boolean => isBrand(/YMTC/i) && nodes.includes(ymtcNode);
+
+  const matched: string[] = [];
+
+  if (
+    isCapLe(1024) &&
+    isCell(['MLC', 'TLC', '3D MLC', '3D TLC']) &&
+    (isL06B || isB16A || isB17A || isBiCS3 || isBiCS4 || isHYV4 || isYMTC(['JGS']))
+  ) {
+    matched.push('RM1132');
+  }
+  if (
+    isCapLe(2048) &&
+    (isB16A ||
+      isB17A ||
+      isB27A ||
+      isB27B ||
+      isN18A ||
+      isN28A ||
+      isN38A ||
+      isBiCS3 ||
+      isBiCS4 ||
+      isBiCS5 ||
+      isHYV4 ||
+      isHYV5 ||
+      isHYV6 ||
+      isYMTC(['JGS', 'TAS']))
+  ) {
+    matched.push('RM1135', 'RM1135T', 'RM1135G', 'RM1135N');
+  }
+
+  return matched;
+}
+
+export function enrichControllersWithRayMx(record: NandRecord): NandRecord {
+  const rayMxMatches = getCompatibleRayMxControllers(record);
+  if (rayMxMatches.length === 0) return record;
+
+  const existingUpper = new Set(record.controllers.map((c) => normalizeControllerName(c).toUpperCase()));
+  const additions = rayMxMatches.filter((ctrl) => !existingUpper.has(ctrl.toUpperCase()));
+  if (additions.length === 0) return record;
+
+  return {
+    ...record,
+    controllers: [...record.controllers, ...additions].sort((a, b) => a.localeCompare(b)),
+  };
 }
 
 export function findNandsByController(records: NandRecord[], controllerQuery: string): NandRecord[] {

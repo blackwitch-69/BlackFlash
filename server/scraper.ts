@@ -9,6 +9,8 @@ import {
 } from '@itxtech/fdnext-core';
 import { nandDieProfileTable, NandDieProfile } from '@itxtech/fdnext-core/decodepack';
 import {
+  enrichControllersWithRayMx,
+  enrichControllersWithRealtek,
   formatBusWidth,
   formatDieDensityLabel,
   inferNandGeneration,
@@ -481,11 +483,12 @@ export class FlashInfoScraperService extends EventEmitter {
         }
       : record;
 
-    this.recordsMap.set(key, merged);
-    for (const fid of merged.flashIds) {
+    const enrichedRecord = enrichControllersWithRayMx(enrichControllersWithRealtek(merged));
+    this.recordsMap.set(key, enrichedRecord);
+    for (const fid of enrichedRecord.flashIds) {
       const list = this.flashIdIndex.get(fid) || [];
       if (!list.some((item) => item.partNumber.toUpperCase() === key)) {
-        list.push(merged);
+        list.push(enrichedRecord);
         this.flashIdIndex.set(fid, list);
       }
     }

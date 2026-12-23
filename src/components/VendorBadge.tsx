@@ -116,6 +116,12 @@ const VENDOR_ASSETS: Record<string, VendorLogoAsset> = {
     shortCode: 'REALTEK',
     logoFile: 'realtek.svg',
   },
+  raymx: {
+    id: 'raymx',
+    label: 'RayMX',
+    shortCode: 'RayMX',
+    accentTextClass: 'text-sky-700',
+  },
   jmicron: {
     id: 'jmicron',
     label: 'JMicron',
