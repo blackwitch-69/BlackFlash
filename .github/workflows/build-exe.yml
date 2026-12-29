@@ -1,0 +1,59 @@
+name: Build BlackFlash Offline (.exe)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Build static web bundle
+        run: npm run build
+
+      - name: Verify offline catalog
+        shell: bash
+        run: |
+          test -f dist/index.html
+          test -f dist/data/nand-catalog.json
+          node -e "const d = JSON.parse(require('fs').readFileSync('dist/data/nand-catalog.json','utf8')); if (!Array.isArray(d.records) || d.records.length < 100) { throw new Error('Invalid nand-catalog.json'); } console.log('Verified offline catalog:', d.records.length, 'records');"
+
+      - name: Copy static bundle into Electron app
+        shell: bash
+        run: |
+          rm -rf electron/web
+          cp -r dist electron/web
+
+      - name: Install Electron packager dependencies
+        working-directory: electron
+        run: npm install --no-audit --no-fund
+
+      - name: Package portable Windows .exe
+        working-directory: electron
+        run: npm run dist:win
+
+      - name: Upload portable .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackFlash-Offline-Windows-x64
+          path: electron/release/*.exe
+          if-no-files-found: error

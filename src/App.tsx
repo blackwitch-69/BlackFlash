@@ -38,6 +38,13 @@ function readInitialTheme(): AppTheme {
   return saved === 'light' ? 'light' : 'dark';
 }
 
+function isStaticOfflineHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location.protocol === 'file:' || window.location.protocol === 'app:') return true;
+  if ((window as Window & { __BLACKFLASH_OFFLINE__?: boolean }).__BLACKFLASH_OFFLINE__) return true;
+  return window.location.hostname.toLowerCase().endsWith('github.io');
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('nand');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -95,8 +102,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     let source: EventSource | null = null;
-    const isGitHubPages =
-      typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('github.io');
+    const isStaticOffline = isStaticOfflineHost();
 
     const loadStaticCatalog = async (): Promise<void> => {
       try {
@@ -113,7 +119,7 @@ export default function App() {
     };
 
     const loadFromBackend = async (): Promise<void> => {
-      if (isGitHubPages) {
+      if (isStaticOffline) {
         await loadStaticCatalog();
         return;
       }
@@ -208,9 +214,8 @@ export default function App() {
           (fidNorm !== null && r.flashIds.includes(fidNorm)),
       );
 
-      const isGitHubPages =
-        typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('github.io');
-      const canQueryBackend = !isGitHubPages && Boolean(fidNorm || sanitizePartNumberQuery(trimmed));
+      const isStaticOffline = isStaticOfflineHost();
+      const canQueryBackend = !isStaticOffline && Boolean(fidNorm || sanitizePartNumberQuery(trimmed));
 
       if (!canQueryBackend) {
         if (exactLocal) {
@@ -337,9 +342,7 @@ export default function App() {
       return;
     }
 
-    const isGitHubPages =
-      typeof window !== 'undefined' && window.location.hostname.toLowerCase().endsWith('github.io');
-    if (isGitHubPages) {
+    if (isStaticOfflineHost()) {
       setIsModalLoadingDetails(false);
       return;
     }
