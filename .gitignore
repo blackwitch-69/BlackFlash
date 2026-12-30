@@ -9,3 +9,7 @@ coverage/
 electron/node_modules/
 electron/web/
 electron/release/
+mobile/node_modules/
+mobile/web/
+mobile/android/
+mobile/release/

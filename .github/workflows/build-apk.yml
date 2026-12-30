@@ -1,0 +1,89 @@
+name: Build BlackFlash Offline (APK)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform 35
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install web dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Build static web bundle
+        run: npm run build
+
+      - name: Verify offline catalog
+        run: |
+          test -f dist/index.html
+          test -f dist/data/nand-catalog.json
+          node -e "const d = JSON.parse(require('fs').readFileSync('dist/data/nand-catalog.json','utf8')); if (!Array.isArray(d.records) || d.records.length < 100) { throw new Error('Invalid nand-catalog.json'); } console.log('Verified offline catalog:', d.records.length, 'records');"
+
+      - name: Copy static bundle into mobile app
+        run: |
+          rm -rf mobile/web
+          cp -r dist mobile/web
+
+      - name: Install Capacitor Android dependencies
+        working-directory: mobile
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android project and icons
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            npx cap add android
+          else
+            npx cap sync android
+          fi
+          node ../scripts/build-android-icons.mjs
+
+      - name: Build debug-signed offline APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p mobile/release
+          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk mobile/release/BlackFlash-Offline-1.0.0.apk
+          ls -lh mobile/release/BlackFlash-Offline-1.0.0.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlackFlash-Offline-Android-APK
+          path: mobile/release/BlackFlash-Offline-1.0.0.apk
+          if-no-files-found: error

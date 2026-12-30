@@ -40,8 +40,19 @@ function readInitialTheme(): AppTheme {
 
 function isStaticOfflineHost(): boolean {
   if (typeof window === 'undefined') return false;
-  if (window.location.protocol === 'file:' || window.location.protocol === 'app:') return true;
-  if ((window as Window & { __BLACKFLASH_OFFLINE__?: boolean }).__BLACKFLASH_OFFLINE__) return true;
+  if (
+    window.location.protocol === 'file:' ||
+    window.location.protocol === 'app:' ||
+    window.location.protocol === 'capacitor:'
+  ) {
+    return true;
+  }
+  const win = window as Window & {
+    __BLACKFLASH_OFFLINE__?: boolean;
+    Capacitor?: { isNativePlatform?: () => boolean };
+  };
+  if (win.__BLACKFLASH_OFFLINE__) return true;
+  if (win.Capacitor?.isNativePlatform?.()) return true;
   return window.location.hostname.toLowerCase().endsWith('github.io');
 }
 

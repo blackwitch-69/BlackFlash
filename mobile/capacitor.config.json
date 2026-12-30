@@ -1,0 +1,13 @@
+{
+  "appId": "id.blackflash.offline",
+  "appName": "BlackFlash",
+  "webDir": "web",
+  "backgroundColor": "#0E1117",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0E1117",
+    "allowMixedContent": false
+  }
+}

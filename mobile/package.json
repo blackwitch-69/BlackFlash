@@ -1,0 +1,17 @@
+{
+  "name": "blackflash-android",
+  "version": "1.0.0",
+  "description": "BlackFlash Offline Android App (Capacitor 7) — Kueri NAND & Pencari Controller",
+  "private": true,
+  "scripts": {
+    "cap:add": "cap add android",
+    "cap:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11"
+  }
+}
